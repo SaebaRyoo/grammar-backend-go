@@ -1,0 +1,118 @@
+package grammar
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+)
+
+// Migrate uses the same migration ledger and SQL files as the existing Node app,
+// so an existing PostgreSQL database can be reused without resetting user data.
+func (s *Store) Migrate(ctx context.Context, dataRoot string) error {
+	days := s.RetentionDays
+	if days == 0 {
+		days = 7
+	}
+	if days < 1 || days > 3650 {
+		return fmt.Errorf("QUESTION_RETENTION_DAYS must be between 1 and 3650")
+	}
+	entries, err := os.ReadDir(filepath.Join(dataRoot, "db"))
+	if err != nil {
+		return err
+	}
+	names := []string{}
+	pattern := regexp.MustCompile(`^\d+.*\.sql$`)
+	for _, entry := range entries {
+		if !entry.IsDir() && pattern.MatchString(entry.Name()) {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	raw, err := os.ReadFile(filepath.Join(dataRoot, "data", "content.json"))
+	if err != nil {
+		return err
+	}
+	var content struct {
+		Rules     []json.RawMessage `json:"rules"`
+		Materials []json.RawMessage `json:"materials"`
+	}
+	if err = json.Unmarshal(raw, &content); err != nil {
+		return err
+	}
+	tx, err := s.beginORM(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('grammar_schema_migrations'))`); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS grammar_schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `SELECT set_config('app.question_retention_days',$1,true)`, strconv.Itoa(days)); err != nil {
+		return err
+	}
+	for _, name := range names {
+		var applied bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM grammar_schema_migrations WHERE name=$1)`, name).Scan(&applied); err != nil {
+			return err
+		}
+		if applied {
+			continue
+		}
+		sql, readErr := os.ReadFile(filepath.Join(dataRoot, "db", name))
+		if readErr != nil {
+			return readErr
+		}
+		if _, err = tx.ExecContext(ctx, string(sql)); err != nil {
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+		if err = tx.db.Table("grammar_schema_migrations").Create(map[string]any{"name": name}).Error; err != nil {
+			return err
+		}
+	}
+	for _, rawRule := range content.Rules {
+		var rule struct {
+			ID                 int `json:"id"`
+			Slug, Title, Level string
+			Sections           []struct{ ID, Title, HTML string }
+		}
+		if err = json.Unmarshal(rawRule, &rule); err != nil {
+			return err
+		}
+		ruleRow := map[string]any{"id": rule.ID, "slug": rule.Slug, "title": rule.Title, "level": rule.Level, "content": gorm.Expr("?::jsonb", string(rawRule))}
+		if err = tx.db.Table("grammar_rules").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{"slug", "title", "level", "content"})}).Create(ruleRow).Error; err != nil {
+			return err
+		}
+		for position, section := range rule.Sections {
+			sectionRow := map[string]any{"id": section.ID, "rule_id": rule.ID, "title": section.Title, "content_html": section.HTML, "position": position}
+			if err = tx.db.Table("grammar_sections").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{"title", "content_html", "position"})}).Create(sectionRow).Error; err != nil {
+				return err
+			}
+		}
+	}
+	for _, rawMaterial := range content.Materials {
+		var material struct{ Slug, Title, Level string }
+		if err = json.Unmarshal(rawMaterial, &material); err != nil {
+			return err
+		}
+		materialRow := map[string]any{"slug": material.Slug, "title": material.Title, "level": material.Level, "content": gorm.Expr("?::jsonb", string(rawMaterial))}
+		if err = tx.db.Table("learning_materials").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "slug"}}, DoUpdates: clause.AssignmentColumns([]string{"title", "level", "content"})}).Create(materialRow).Error; err != nil {
+			return err
+		}
+	}
+	for _, scene := range [][2]string{{"work", "Work"}, {"life", "Everyday life"}, {"gaming", "Gaming"}, {"history", "History"}} {
+		if err = tx.db.Table("training_scenes").Clauses(clause.OnConflict{DoNothing: true}).Create(map[string]any{"id": scene[0], "label": scene[1], "description": scene[1]}).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

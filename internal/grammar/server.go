@@ -1,0 +1,486 @@
+package grammar
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type Server struct {
+	refillOnce  sync.Once
+	refillSlots chan struct{}
+	Config      Config
+	Store       *Store
+	Auth        *Auth
+	Generator   *Generator
+	Content     *Content
+	contentOnce sync.Once
+	contentData map[string]json.RawMessage
+	contentErr  error
+}
+
+func LoadGenerator(config Config) (*Generator, error) {
+	raw, err := os.ReadFile(filepath.Join(config.DataRoot, "data/content.json"))
+	if err != nil {
+		return nil, err
+	}
+	var content Content
+	if err = json.Unmarshal(raw, &content); err != nil {
+		return nil, err
+	}
+	bankRaw, err := os.ReadFile(filepath.Join(config.DataRoot, "data/question-bank.json"))
+	if err != nil {
+		return nil, err
+	}
+	g := &Generator{Content: &content, Config: config, Client: &http.Client{Timeout: 95 * time.Second}}
+	if err = json.Unmarshal(bankRaw, &g.Bank); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+func NewServer(config Config, store *Store, generator *Generator) *Server {
+	return &Server{Config: config, Store: store, Auth: &Auth{Store: store, SecureCookies: config.SecureCookies}, Generator: generator, Content: generator.Content}
+}
+
+// GinRecoveryJSON avoids dumping request headers, bodies or panic values into logs.
+func GinRecoveryJSON() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				log.Error().Str("panicType", fmt.Sprintf("%T", recovered)).Msg("HTTP handler panic")
+				if !c.Writer.Written() {
+					WriteError(c.Writer, &APIError{Status: 500, Message: "The service is temporarily unavailable. Please try again."})
+				}
+				c.Abort()
+			}
+		}()
+		c.Next()
+	}
+}
+
+func ginRequestLogging() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		route := c.FullPath()
+		if route == "" {
+			route = "unmatched"
+		}
+		status := c.Writer.Status()
+		event := log.Info()
+		if status >= 500 {
+			event = log.Error()
+		} else if status >= 400 {
+			event = log.Warn()
+		}
+		// Route patterns are safe to log; raw URLs/query strings may contain secrets.
+		event.Str("method", c.Request.Method).Str("route", route).Int("status", status).Dur("duration", time.Since(start)).Msg("HTTP request")
+	}
+}
+
+func wrapHTTP(handler http.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		for _, parameter := range c.Params {
+			c.Request.SetPathValue(parameter.Key, parameter.Value)
+		}
+		handler(c.Writer, c.Request)
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.HandleMethodNotAllowed = true
+	router.RedirectTrailingSlash = false
+	router.RedirectFixedPath = false
+	_ = router.SetTrustedProxies(nil)
+	router.Use(ginRequestLogging(), GinRecoveryJSON(), s.cors())
+	router.StaticFS("/content", gin.Dir(filepath.Join(s.Config.DataRoot, "public", "content"), false))
+	router.NoRoute(func(c *gin.Context) { WriteError(c.Writer, &APIError{Status: 404, Message: "Endpoint not found."}) })
+	router.NoMethod(func(c *gin.Context) { WriteError(c.Writer, &APIError{Status: 405, Message: "Method not allowed."}) })
+	router.GET("/healthz", wrapHTTP(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := s.Store.DB.PingContext(ctx); err != nil {
+			WriteError(w, err)
+			return
+		}
+		WriteJSON(w, 200, map[string]string{"status": "ok"})
+	}))
+	for _, prefix := range []string{"/api", "/api/v1"} {
+		api := router.Group(prefix)
+		api.GET("/auth", gin.WrapH(s.Auth))
+		api.POST("/auth", gin.WrapH(s.Auth))
+		api.GET("/providers", wrapHTTP(func(w http.ResponseWriter, r *http.Request) {
+			WriteJSON(w, 200, map[string]any{"deepseek": s.Config.DeepSeekKey != "", "openai": s.Config.OpenAIKey != "", "storage": "postgresql", "bank": true})
+		}))
+		api.POST("/training", wrapHTTP(s.createTraining))
+		api.GET("/training/:id", wrapHTTP(s.getTraining))
+		api.POST("/training/:id/answer", wrapHTTP(s.answer))
+		api.POST("/training/:id/refill", wrapHTTP(s.refillTraining))
+		api.GET("/progress", wrapHTTP(s.progress))
+		api.GET("/rules/stats", wrapHTTP(s.ruleStats))
+		api.GET("/content", s.contentSnapshot)
+		api.GET("/rules", s.contentCollection("rules", "groups"))
+		api.GET("/rules/:slug", s.contentItem("rules"))
+		api.GET("/materials", s.contentCollection("materials"))
+		api.GET("/materials/:slug", s.contentItem("materials"))
+		api.GET("/hubs", s.contentCollection("hubs"))
+		api.GET("/hubs/:slug", s.contentItem("hubs"))
+		api.GET("/documents", s.contentCollection("documents"))
+		api.GET("/documents/:slug", s.contentItem("documents"))
+	}
+	return router
+}
+
+func (s *Server) cors() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		w, r := c.Writer, c.Request
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			allowed := false
+			for _, candidate := range s.Config.AllowedOrigins {
+				if candidate == origin {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				WriteError(w, &APIError{Status: 403, Message: "Request origin is not allowed."})
+				c.Abort()
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Expose-Headers", "X-Guest-Token")
+		}
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Guest-Token")
+			w.WriteHeader(http.StatusNoContent)
+			c.Abort()
+			return
+		}
+		if r.Method == http.MethodPost && !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+			WriteError(w, &APIError{Status: 415, Message: "Use Content-Type: application/json."})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func (s *Server) loadContent() error {
+	s.contentOnce.Do(func() {
+		raw, err := os.ReadFile(filepath.Join(s.Config.DataRoot, "data/content.json"))
+		if err != nil {
+			s.contentErr = err
+			return
+		}
+		s.contentErr = json.Unmarshal(raw, &s.contentData)
+	})
+	return s.contentErr
+}
+
+func (s *Server) contentSnapshot(c *gin.Context) {
+	if err := s.loadContent(); err != nil {
+		WriteError(c.Writer, err)
+		return
+	}
+	WriteJSON(c.Writer, 200, s.contentData)
+}
+
+func (s *Server) contentCollection(names ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := s.loadContent(); err != nil {
+			WriteError(c.Writer, err)
+			return
+		}
+		result := make(map[string]json.RawMessage, len(names))
+		for _, name := range names {
+			value, ok := s.contentData[name]
+			if !ok {
+				value = json.RawMessage("[]")
+			}
+			result[name] = value
+		}
+		WriteJSON(c.Writer, 200, result)
+	}
+}
+
+func (s *Server) contentItem(name string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := s.loadContent(); err != nil {
+			WriteError(c.Writer, err)
+			return
+		}
+		var items []json.RawMessage
+		if raw, ok := s.contentData[name]; ok {
+			if err := json.Unmarshal(raw, &items); err != nil {
+				WriteError(c.Writer, err)
+				return
+			}
+		}
+		for _, raw := range items {
+			var item struct {
+				Slug string `json:"slug"`
+			}
+			if err := json.Unmarshal(raw, &item); err != nil {
+				WriteError(c.Writer, err)
+				return
+			}
+			if item.Slug == c.Param("slug") {
+				WriteJSON(c.Writer, 200, raw)
+				return
+			}
+		}
+		WriteError(c.Writer, &APIError{Status: 404, Message: "Content not found."})
+	}
+}
+
+func normalizeInput(input *TrainingInput, content *Content) error {
+	bad := func(message string) error { return &APIError{Status: 400, Message: message} }
+	if input.Provider == "" {
+		input.Provider = "deepseek"
+	}
+	if input.TimeZone == "" {
+		input.TimeZone = "UTC"
+	}
+	if _, err := time.LoadLocation(input.TimeZone); err != nil {
+		return bad("Invalid time zone.")
+	}
+	if len(input.RuleIDs) < 1 || len(input.RuleIDs) > 33 || len(input.SectionIDs) > 300 || input.Count < 3 || input.Count > 50 {
+		return bad("Choose valid rules, sections and 3–50 questions.")
+	}
+	seen := map[int]bool{}
+	ids := []int{}
+	for _, id := range input.RuleIDs {
+		if !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	input.RuleIDs = ids
+	sections := map[string]int{}
+	for _, id := range ids {
+		found := false
+		for _, rule := range content.Rules {
+			if rule.ID == id {
+				found = true
+				for _, section := range rule.Sections {
+					sections[section.ID] = id
+				}
+			}
+		}
+		if !found {
+			return bad("Unknown grammar rule.")
+		}
+	}
+	if input.Count < len(ids) {
+		return bad("Choose at least one question per selected grammar rule.")
+	}
+	seenSections := map[string]bool{}
+	sectionIDs := []string{}
+	covered := map[int]bool{}
+	for _, id := range input.SectionIDs {
+		ruleID, ok := sections[id]
+		if !ok || len(id) > 80 {
+			return bad("A selected section does not belong to the chosen rules.")
+		}
+		covered[ruleID] = true
+		if !seenSections[id] {
+			seenSections[id] = true
+			sectionIDs = append(sectionIDs, id)
+		}
+	}
+	input.SectionIDs = sectionIDs
+	if len(sectionIDs) > 0 {
+		for _, id := range ids {
+			if !covered[id] {
+				return bad("Select a section for each selected rule.")
+			}
+		}
+	}
+	if err := normalizeSceneSelection(input); err != nil {
+		return err
+	}
+	if input.Provider != "bank" && input.Provider != "deepseek" && input.Provider != "openai" {
+		return bad("Choose a valid provider.")
+	}
+	return nil
+}
+func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
+	var input TrainingInput
+	if err := DecodeJSON(w, r, &input); err != nil {
+		WriteError(w, err)
+		return
+	}
+	if err := normalizeInput(&input, s.Content); err != nil {
+		WriteError(w, err)
+		return
+	}
+	identity, err := s.Auth.Identity(w, r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	var recent int
+	if err = s.Store.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM training_sessions WHERE owner_key=$1 AND created_at>now()-interval '1 hour'", identity.Owner).Scan(&recent); err != nil {
+		WriteError(w, err)
+		return
+	}
+	if recent >= 30 {
+		WriteError(w, &APIError{Status: 429, Message: "You have reached 30 practice sessions this hour. Please try again later."})
+		return
+	}
+	stats := []RuleAccuracy{}
+	if identity.User != nil {
+		stats, err = s.Store.Accuracy(r.Context(), identity.Owner, input.TimeZone)
+		if err != nil {
+			WriteError(w, err)
+			return
+		}
+	}
+	input.Allocation, err = AllocateTrainingQuestions(input.RuleIDs, input.Count, stats)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	questions, err := s.Generator.GenerateInitial(r.Context(), input)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	status := "complete"
+	var plan *GenerationPlan
+	if len(questions) < input.Count {
+		status = "pending"
+		plan = &GenerationPlan{Input: input, Allocation: input.Allocation}
+	}
+	session := &Session{ID: NewID(), Owner: identity.Owner, RuleIDs: input.RuleIDs, SectionIDs: input.SectionIDs, Scene: input.Scene, Scenes: input.Scenes, CustomScene: input.CustomScene, Provider: input.Provider, Questions: questions, Attempts: []Attempt{}, CreatedAt: time.Now().UTC(), QuestionCount: input.Count, GenerationPlan: plan, GenerationStatus: status}
+	if err = s.Store.SaveSession(r.Context(), session); err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, 201, PublicSession(session))
+}
+func validID(id string) bool {
+	if len(id) != 36 {
+		return false
+	}
+	for i, c := range id {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if c != '-' {
+				return false
+			}
+		} else if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+			return false
+		}
+	}
+	return true
+}
+func (s *Server) getTraining(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !validID(id) {
+		WriteError(w, &APIError{Status: 404, Message: "Session not found."})
+		return
+	}
+	identity, err := s.Auth.Identity(w, r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	session, err := s.Store.GetSession(r.Context(), id, identity.Owner)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	if session == nil {
+		WriteError(w, &APIError{Status: 404, Message: "This session was not found in your practice history."})
+		return
+	}
+	WriteJSON(w, 200, PublicSession(session))
+}
+func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !validID(id) {
+		WriteError(w, &APIError{Status: 404, Message: "Session not found."})
+		return
+	}
+	var input struct {
+		QuestionID string `json:"questionId"`
+		Choice     *int   `json:"choice"`
+	}
+	if err := DecodeJSON(w, r, &input); err != nil {
+		WriteError(w, err)
+		return
+	}
+	if !validID(input.QuestionID) || input.Choice == nil || *input.Choice < 0 || *input.Choice > 3 {
+		WriteError(w, &APIError{Status: 400, Message: "Select a valid answer."})
+		return
+	}
+	identity, err := s.Auth.Identity(w, r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	attempt, err := s.Store.SubmitAnswer(r.Context(), id, identity.Owner, input.QuestionID, *input.Choice)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, 200, attempt)
+}
+func (s *Server) progress(w http.ResponseWriter, r *http.Request) {
+	identity, err := s.Auth.Identity(w, r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	sessions, err := s.Store.ListSessions(r.Context(), identity.Owner)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	stats, err := s.Store.Accuracy(r.Context(), identity.Owner, "UTC")
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, 200, map[string]any{"user": identity.User, "sessions": sessions, "stats": stats})
+}
+func (s *Server) ruleStats(w http.ResponseWriter, r *http.Request) {
+	identity, err := s.Auth.Identity(w, r)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	if identity.User == nil {
+		WriteJSON(w, 200, map[string]any{"authenticated": false, "stats": []RuleAccuracy{}})
+		return
+	}
+	zone := r.URL.Query().Get("timeZone")
+	if zone == "" {
+		zone = "UTC"
+	}
+	if _, err = time.LoadLocation(zone); err != nil {
+		WriteError(w, &APIError{Status: 400, Message: "Invalid time zone."})
+		return
+	}
+	stats, err := s.Store.Accuracy(r.Context(), identity.Owner, zone)
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, 200, map[string]any{"authenticated": true, "timeZone": zone, "stats": stats})
+}

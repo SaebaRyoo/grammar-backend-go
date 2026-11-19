@@ -1,0 +1,44 @@
+name: grammar-backend
+x-api: &api
+  image: grammar-backend:${GRAMMAR_IMAGE_TAG:-local}
+  build: .
+  env_file: ${GRAMMAR_BACKEND_ENV:-.env}
+  environment:
+    API_ADDR: :8080
+    DATA_ROOT: /app
+  init: true
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+services:
+  migrate:
+    <<: *api
+    command: ["migrate"]
+    restart: "no"
+  api:
+    <<: *api
+    command: ["serve"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "/app/grammar", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+  cleanup:
+    <<: *api
+    command: ["worker"]
+    restart: unless-stopped
+    stop_grace_period: 130s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
