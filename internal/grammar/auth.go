@@ -285,7 +285,18 @@ func (a *Auth) authenticate(ctx context.Context, action, email, password, name, 
 		return User{}, "", time.Time{}, err
 	}
 	if validOpaqueToken(guest) {
-		if _, err = tx.ExecContext(ctx, "UPDATE training_sessions SET owner_key=$1,user_id=$2 WHERE owner_key=$3", "user:"+user.ID, user.ID, "guest:"+tokenHash(guest)); err != nil {
+		accountOwner, guestOwner := "user:"+user.ID, "guest:"+tokenHash(guest)
+		if _, err = tx.ExecContext(ctx, "UPDATE training_sessions SET owner_key=$1,user_id=$2 WHERE owner_key=$3", accountOwner, user.ID, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
+		if _, err = tx.ExecContext(ctx, `
+			WITH moved AS (
+				DELETE FROM lesson_check_attempts WHERE owner_key = $2
+				RETURNING attempt_id, section_id, choice, answered_at
+			)
+			INSERT INTO lesson_check_attempts (owner_key, attempt_id, section_id, choice, answered_at)
+			SELECT $1, attempt_id, section_id, choice, answered_at FROM moved
+			ON CONFLICT (owner_key, attempt_id) DO NOTHING`, accountOwner, guestOwner); err != nil {
 			return User{}, "", time.Time{}, err
 		}
 	}

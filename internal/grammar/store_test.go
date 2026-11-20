@@ -15,7 +15,8 @@ import (
 	"time"
 )
 
-func TestStoreIntegration(t *testing.T) {
+func integrationStore(t *testing.T) (*Store, string) {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("requires isolated TEST_DATABASE_URL")
@@ -24,7 +25,7 @@ func TestStoreIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
 	db.SetMaxOpenConns(5)
 	orm, err := gorm.Open(postgres.New(postgres.Config{Conn: db}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
@@ -39,7 +40,13 @@ func TestStoreIntegration(t *testing.T) {
 	if err = store.Migrate(ctx, root); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.Migrate(ctx, root); err != nil {
+	return store, root
+}
+
+func TestStoreIntegration(t *testing.T) {
+	store, root := integrationStore(t)
+	db, ctx := store.DB, context.Background()
+	if err := store.Migrate(ctx, root); err != nil {
 		t.Fatal("repeat migration:", err)
 	}
 	owner := "go-store-test:" + NewID()
@@ -48,7 +55,7 @@ func TestStoreIntegration(t *testing.T) {
 		return Exercise{ID: NewID(), RuleID: 2, SectionID: "2-1", Sentence: "The team ___ its reports carefully.", Options: []string{"checks", "check", "checking", "checked"}, Answer: 0, Explanation: "The singular subject takes checks."}
 	}
 	session := &Session{ID: NewID(), Owner: owner, RuleIDs: []int{2}, SectionIDs: []string{"2-1"}, Scene: "work", Provider: "bank", Questions: []Exercise{q(), q(), q()}, Attempts: []Attempt{}}
-	if err = store.SaveSession(ctx, session); err != nil {
+	if err := store.SaveSession(ctx, session); err != nil {
 		t.Fatal(err)
 	}
 	if session.QuestionCount != 3 || session.ExpiresAt.Sub(session.CreatedAt) != 7*24*time.Hour {
@@ -154,6 +161,10 @@ func TestStoreIntegration(t *testing.T) {
 	after, err := store.Accuracy(ctx, owner, "Asia/Shanghai")
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("scores changed after purge", before, after, err)
+	}
+	streak, err := store.studyStreak(ctx, owner, time.UTC, first.AnsweredAt)
+	if err != nil || streak.CurrentDays != 1 || !streak.CheckedInToday {
+		t.Fatal("check-in lost after purge", streak, err)
 	}
 	summaries, err := store.ListSessions(ctx, owner)
 	if err != nil || len(summaries) != 1 {

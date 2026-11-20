@@ -186,6 +186,17 @@ func TestBankCatalogEveryRuleAndScenario(t *testing.T) {
 	}
 	for _, scene := range []string{"work", "life", "gaming", "history"} {
 		for _, rule := range content.Rules {
+			if rule.AITrainingOnly {
+				input := TrainingInput{RuleIDs: []int{rule.ID}, Scene: scene, Provider: "bank", Count: 3}
+				if err := normalizeInput(&input, &content); err == nil {
+					t.Fatalf("expected explicit bank restriction for notebook rule %d", rule.ID)
+				}
+				input.Provider = "deepseek"
+				if err := normalizeInput(&input, &content); err != nil {
+					t.Fatalf("notebook AI training rejected for rule %d: %v", rule.ID, err)
+				}
+				continue
+			}
 			questions, err := g.Generate(context.Background(), TrainingInput{RuleIDs: []int{rule.ID}, Scene: scene, Provider: "bank", Count: 50})
 			if err != nil {
 				t.Fatalf("%s rule%d: %v", scene, rule.ID, err)

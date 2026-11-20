@@ -128,6 +128,8 @@ func (s *Server) Handler() http.Handler {
 		api.POST("/training/:id/answer", wrapHTTP(s.answer))
 		api.POST("/training/:id/refill", wrapHTTP(s.refillTraining))
 		api.GET("/progress", wrapHTTP(s.progress))
+		api.GET("/study/streak", wrapHTTP(s.getStudyStreak))
+		api.POST("/lesson-checks/answer", wrapHTTP(s.answerLessonCheck))
 		api.GET("/rules/stats", wrapHTTP(s.ruleStats))
 		api.GET("/content", s.contentSnapshot)
 		api.GET("/rules", s.contentCollection("rules", "groups"))
@@ -259,7 +261,7 @@ func normalizeInput(input *TrainingInput, content *Content) error {
 	if _, err := time.LoadLocation(input.TimeZone); err != nil {
 		return bad("Invalid time zone.")
 	}
-	if len(input.RuleIDs) < 1 || len(input.RuleIDs) > 33 || len(input.SectionIDs) > 300 || input.Count < 3 || input.Count > 50 {
+	if len(input.RuleIDs) < 1 || len(input.RuleIDs) > 50 || len(input.SectionIDs) > 300 || input.Count < 3 || input.Count > 50 {
 		return bad("Choose valid rules, sections and 3–50 questions.")
 	}
 	seen := map[int]bool{}
@@ -276,6 +278,9 @@ func normalizeInput(input *TrainingInput, content *Content) error {
 		found := false
 		for _, rule := range content.Rules {
 			if rule.ID == id {
+				if rule.AITrainingOnly && input.Provider == "bank" {
+					return bad("Choose an AI provider for notebook scenarios, or use the quick check on the lesson page.")
+				}
 				found = true
 				for _, section := range rule.Sections {
 					sections[section.ID] = id
@@ -442,6 +447,11 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, 200, attempt)
 }
 func (s *Server) progress(w http.ResponseWriter, r *http.Request) {
+	zone, err := studyLocation(r.URL.Query().Get("timeZone"))
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
 	identity, err := s.Auth.Identity(w, r)
 	if err != nil {
 		WriteError(w, err)
@@ -452,12 +462,17 @@ func (s *Server) progress(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	stats, err := s.Store.Accuracy(r.Context(), identity.Owner, "UTC")
+	stats, err := s.Store.Accuracy(r.Context(), identity.Owner, zone.String())
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 200, map[string]any{"user": identity.User, "sessions": sessions, "stats": stats})
+	streak, err := s.Store.studyStreak(r.Context(), identity.Owner, zone, time.Now())
+	if err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, 200, map[string]any{"user": identity.User, "sessions": sessions, "stats": stats, "streak": streak})
 }
 func (s *Server) ruleStats(w http.ResponseWriter, r *http.Request) {
 	identity, err := s.Auth.Identity(w, r)

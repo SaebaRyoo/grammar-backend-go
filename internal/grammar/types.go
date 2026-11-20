@@ -128,17 +128,22 @@ type TrainingInput struct {
 	Allocation  []RuleAllocation `json:"-"`
 }
 type Section struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Text  string `json:"text"`
-	HTML  string `json:"html"`
+	ID    string       `json:"id"`
+	Title string       `json:"title"`
+	Text  string       `json:"text"`
+	HTML  string       `json:"html"`
+	Check *LessonCheck `json:"check,omitempty"`
+}
+type LessonCheck struct {
+	Options []string `json:"options"`
 }
 type Rule struct {
-	ID       int       `json:"id"`
-	Slug     string    `json:"slug"`
-	Title    string    `json:"title"`
-	Level    string    `json:"level"`
-	Sections []Section `json:"sections"`
+	AITrainingOnly bool      `json:"aiTrainingOnly,omitempty"`
+	ID             int       `json:"id"`
+	Slug           string    `json:"slug"`
+	Title          string    `json:"title"`
+	Level          string    `json:"level"`
+	Sections       []Section `json:"sections"`
 }
 type Content struct {
 	Rules []Rule `json:"rules"`

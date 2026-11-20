@@ -48,7 +48,9 @@ go run ./cmd/grammar --config .env serve
 | GET | `/api/v1/training/:id` | 读取本人有效训练 |
 | POST | `/api/v1/training/:id/refill` | 接近缓冲区末尾时补充下一批题目 |
 | POST | `/api/v1/training/:id/answer` | 提交本题答案 |
-| GET | `/api/v1/progress` | 成绩摘要和规则统计 |
+| GET | `/api/v1/progress?timeZone=Asia/Shanghai` | 成绩摘要、规则统计和连续学习天数 |
+| GET | `/api/v1/study/streak?timeZone=Asia/Shanghai` | 只读取连续学习天数和今日打卡状态 |
+| POST | `/api/v1/lesson-checks/answer` | 记录笔记随堂自测的一次选答 |
 | GET | `/api/v1/rules/stats?timeZone=Asia/Shanghai` | 本人历史与当天正确率 |
 | GET | `/api/v1/content` | 全量学习内容快照 |
 | GET | `/api/v1/rules` | 规则和分组 |
@@ -57,6 +59,10 @@ go run ./cmd/grammar --config .env serve
 | GET | `/api/v1/hubs`、`/api/v1/documents` | 主题与说明内容 |
 
 POST 使用 `Content-Type: application/json`。错误为 `{ "error": "...", "code": "..." }`，常见状态400参数、401身份、403来源、404不存在、409顺序冲突、410过期、429限流、502上游生成失败、503服务配置或数据库错误。
+
+训练或随堂自测提交一题即可自动打卡。随堂自测提交 `{ "sectionId": "1001-1", "choice": 0, "attemptId": "<UUID>", "timeZone": "Asia/Shanghai" }`，每次选答生成一个 UUID，重试沿用原值。自测和学习记录接口均在 `streak` 字段返回打卡结果，单独查询打卡接口时直接返回该对象。
+
+`currentDays` 是当前连续天数，`checkedInToday` 表示今天是否已打卡，`lastStudyDate` 为最近学习的本地日期或 `null`。所有日期按请求中的 IANA 时区计算，省略时按 UTC。同一天答多题算一天，昨天学过则今天可以接续，错过一整天后重新累计。历史训练答题和已过期训练的答题均计入。访客登录或注册后，打卡随训练记录一起归入账户。
 
 ### 小程序/移动端身份
 
