@@ -740,7 +740,7 @@
       "groupId": 1,
       "description": "Learn when to use a, an, the, or no article. Review clear rules and examples, then practise with interactive exercises.",
       "hubSlugs": [
-        "describing"
+        "nouns-and-determiners"
       ],
       "sections": [
         {
@@ -824,7 +824,7 @@
       "groupId": 2,
       "description": "Learn how to use some, any, much, many, a lot of, few and little with countable and uncountable nouns.",
       "hubSlugs": [
-        "describing"
+        "nouns-and-determiners"
       ],
       "sections": [
         {
@@ -1112,10 +1112,13 @@
         {
           "id": "17-2",
           "title": "2. When to use",
-          "html": "\n    \n    <ul>\n      <li>Use comparatives to compare two people or things.</li>\n      <li>Use superlatives to identify the highest degree in a group.</li>\n      <li>Use <em>than</em> with comparatives and <em>the</em> with superlatives.</li>\n    </ul>\n  ",
-          "text": "Use comparatives to compare two people or things. Use superlatives to identify the highest degree in a group. Use than with comparatives and the with superlatives.",
+          "html": "<p lang=\"en\">Use comparatives to compare people or things. Use than when you name the other side of the comparison, as in This road is wider than that one.</p><p lang=\"en\">A superlative identifies the highest or lowest degree in a group. Before a noun, it normally has the or another determiner. Compare the best route with my best route.</p><p lang=\"en\">After a linking verb, a superlative adjective can compare one person's state in different situations. The is often omitted, as in I am happiest when I am painting.</p>",
+          "text": "Use comparatives to compare people or things. Use than when you name the other side of the comparison, as in This road is wider than that one. A superlative identifies the highest or lowest degree in a group. Before a noun, it normally has the or another determiner. Compare the best route with my best route. After a linking verb, a superlative adjective can compare one person's state in different situations. The is often omitted, as in I am happiest when I am painting.",
           "wide": false,
-          "titleZh": "用法"
+          "titleZh": "用法",
+          "htmlZh": "<p lang=\"zh-CN\">比较级用来比较人或事物。要说出比较对象时可以用 than，如 This road is wider than that one.</p><p lang=\"zh-CN\">最高级表示某个范围内程度最高或最低。最高级修饰名词时，前面通常用 the 或其他限定词，如 the best route 和 my best route。</p><p lang=\"zh-CN\">系动词后的最高级形容词也可以比较同一个人在不同情况下的状态。这时常省略 the，如 I am happiest when I am painting，表示画画时最开心。</p>",
+          "textZh": "比较级用来比较人或事物。要说出比较对象时可以用 than，如 This road is wider than that one. 最高级表示某个范围内程度最高或最低。最高级修饰名词时，前面通常用 the 或其他限定词，如 the best route 和 my best route。 系动词后的最高级形容词也可以比较同一个人在不同情况下的状态。这时常省略 the，如 I am happiest when I am painting，表示画画时最开心。",
+          "bodySource": "local"
         },
         {
           "id": "17-3",
@@ -1460,7 +1463,7 @@
       "groupId": 3,
       "description": "Learn how and, but, so and because connect ideas, and when to use each conjunction.",
       "hubSlugs": [
-        "sentence-structure"
+        "clauses"
       ],
       "sections": [
         {
@@ -1490,10 +1493,13 @@
         {
           "id": "26-4",
           "title": "4. Differences and notes",
-          "html": "\n    \n    <div>\n      <div><p>And vs But</p><p><em>And</em> connects similar ideas; <em>but</em> introduces contrast.</p></div>\n      <div><p>So vs Because</p><p><em>So</em> introduces a result; <em>because</em> introduces a cause.</p></div>\n    </div>\n  ",
-          "text": "And vs ButAnd connects similar ideas; but introduces contrast. So vs BecauseSo introduces a result; because introduces a cause.",
+          "html": "<p lang=\"en\">And, but, or and so can join independent clauses. Each clause has its own subject and verb. Because introduces a reason clause that depends on a main clause.</p><p lang=\"en\">To state a reason, choose I stayed home because I was ill or I was ill, so I stayed home. In ordinary written English, use one of because and so to connect these two clauses.</p><p lang=\"en\">A coordinating conjunction can also join smaller parts of a sentence. Keep the joined parts parallel. In Reading maps and planning routes require practice, and joins two -ing phrases. In Our guide can either walk or cycle, either...or joins two base forms.</p>",
+          "text": "And, but, or and so can join independent clauses. Each clause has its own subject and verb. Because introduces a reason clause that depends on a main clause. To state a reason, choose I stayed home because I was ill or I was ill, so I stayed home. In ordinary written English, use one of because and so to connect these two clauses. A coordinating conjunction can also join smaller parts of a sentence. Keep the joined parts parallel. In Reading maps and planning routes require practice, and joins two -ing phrases. In Our guide can either walk or cycle, either...or joins two base forms.",
           "wide": true,
-          "titleZh": "用法辨析"
+          "titleZh": "用法辨析",
+          "htmlZh": "<p lang=\"zh-CN\">and、but、or、so 可以连接独立分句，每个分句都有自己的主语和谓语。because 引出原因状语从句，与主句一起表达完整的意思。</p><p lang=\"zh-CN\">表达原因和结果时，可以说 I stayed home because I was ill，也可以说 I was ill, so I stayed home。普通书面语中，这两句各用一个连词连接原因和结果。</p><p lang=\"zh-CN\">并列连词也可以连接句子里的成分，连接的两部分要结构对应。例如 reading maps and planning routes 连接两个动名词短语。在 Our guide can either walk or cycle 中，either...or 连接两个动词原形。</p>",
+          "textZh": "and、but、or、so 可以连接独立分句，每个分句都有自己的主语和谓语。because 引出原因状语从句，与主句一起表达完整的意思。 表达原因和结果时，可以说 I stayed home because I was ill，也可以说 I was ill, so I stayed home。普通书面语中，这两句各用一个连词连接原因和结果。 并列连词也可以连接句子里的成分，连接的两部分要结构对应。例如 reading maps and planning routes 连接两个动名词短语。在 Our guide can either walk or cycle 中，either...or 连接两个动词原形。",
+          "bodySource": "local"
         },
         {
           "id": "26-5",
@@ -1552,24 +1558,30 @@
       "groupId": 3,
       "description": "Learn how to use who, which, that and where in relative clauses. Study examples and practise identifying each form.",
       "hubSlugs": [
-        "sentence-structure"
+        "clauses"
       ],
       "sections": [
         {
           "id": "25-1",
           "title": "1. How they are formed",
-          "html": "\n    \n    <div>\n      <pre>who (people)\nwhich (things/animals)\nthat (people/things)\nwhere (places)</pre>\n      <p>Relative clauses add extra information about a noun.</p>\n    </div>\n  ",
-          "text": "who (people) which (things/animals) that (people/things) where (places) Relative clauses add extra information about a noun.",
+          "html": "<p lang=\"en\">A relative clause describes a noun. A defining clause identifies which person or thing you mean. A non-defining clause adds information about someone or something already identified, and is separated by commas.</p><p lang=\"en\">Who can refer to people, and which to things or animals. That can refer to people or things in a defining clause. Where gives the place of the action.</p>",
+          "text": "A relative clause describes a noun. A defining clause identifies which person or thing you mean. A non-defining clause adds information about someone or something already identified, and is separated by commas. Who can refer to people, and which to things or animals. That can refer to people or things in a defining clause. Where gives the place of the action.",
           "wide": false,
-          "titleZh": "基本结构"
+          "titleZh": "基本结构",
+          "htmlZh": "<p lang=\"zh-CN\">定语从句修饰名词。限制性定语从句说明具体是哪一个人或事物。非限制性定语从句补充说明已经明确的人或事物，用逗号隔开。</p><p lang=\"zh-CN\">who 可以指人，which 指事物或动物。that 可以在限制性定语从句中指人或事物。where 表示从句中动作发生的地点。</p>",
+          "textZh": "定语从句修饰名词。限制性定语从句说明具体是哪一个人或事物。非限制性定语从句补充说明已经明确的人或事物，用逗号隔开。 who 可以指人，which 指事物或动物。that 可以在限制性定语从句中指人或事物。where 表示从句中动作发生的地点。",
+          "bodySource": "local"
         },
         {
           "id": "25-2",
           "title": "2. When to use",
-          "html": "\n    \n    <ul>\n      <li><strong>Who</strong> for people.</li>\n      <li><strong>Which</strong> for things and animals.</li>\n      <li><strong>That</strong> for people or things (especially in defining clauses).</li>\n      <li><strong>Where</strong> for places.</li>\n    </ul>\n  ",
-          "text": "Who for people. Which for things and animals. That for people or things (especially in defining clauses). Where for places.",
+          "html": "<p lang=\"en\">First ask what is missing inside the clause. In the station that we visited, we visited needs an object, so use that or which. In the station where we met, we met is complete and where tells you the meeting place.</p><p lang=\"en\">For people, who can be the subject or object. Use whom for an object in formal writing, especially directly after a preposition, as in the colleague to whom I wrote.</p>",
+          "text": "First ask what is missing inside the clause. In the station that we visited, we visited needs an object, so use that or which. In the station where we met, we met is complete and where tells you the meeting place. For people, who can be the subject or object. Use whom for an object in formal writing, especially directly after a preposition, as in the colleague to whom I wrote.",
           "wide": false,
-          "titleZh": "用法"
+          "titleZh": "用法",
+          "htmlZh": "<p lang=\"zh-CN\">先看从句里缺什么。在 the station that we visited 中，visited 缺少宾语，指物时可用 that 或 which。在 the station where we met 中，we met 成分完整，where 说明见面的地点。</p><p lang=\"zh-CN\">指人时，who 可以作主语或宾语。正式语体中，宾语可用 whom，尤其是直接跟在介词后面，如 the colleague to whom I wrote。</p>",
+          "textZh": "先看从句里缺什么。在 the station that we visited 中，visited 缺少宾语，指物时可用 that 或 which。在 the station where we met 中，we met 成分完整，where 说明见面的地点。 指人时，who 可以作主语或宾语。正式语体中，宾语可用 whom，尤其是直接跟在介词后面，如 the colleague to whom I wrote。",
+          "bodySource": "local"
         },
         {
           "id": "25-3",
@@ -1582,18 +1594,24 @@
         {
           "id": "25-4",
           "title": "4. Differences and notes",
-          "html": "\n    \n    <div>\n      <div><p>Who vs That</p><p><em>Who</em> is specific for people; <em>that</em> is more general and often informal.</p></div>\n      <div><p>Which vs That</p><p><em>Which</em> is preferred in non-defining clauses; <em>that</em> is common in defining clauses.</p></div>\n      <div><p>Where</p><p>Use <em>where</em> with places instead of repeating prepositions and pronouns.</p></div>\n    </div>\n  ",
-          "text": "Who vs ThatWho is specific for people; that is more general and often informal. Which vs ThatWhich is preferred in non-defining clauses; that is common in defining clauses. WhereUse where with places instead of repeating prepositions and pronouns.",
+          "html": "<p lang=\"en\">In a defining clause about a person, both who and that can be used. For a thing, both which and that can be used. The pronoun can often be omitted when it is the object, as in the station (that) we visited.</p><p lang=\"en\">In a non-defining clause, use who for a person or which for a thing. Keep the relative word. For example, Our station, which opened last year, has two platforms.</p><p lang=\"en\">Keep the relative pronoun when it is the subject. In the colleague who helped me, who is the subject of helped.</p>",
+          "text": "In a defining clause about a person, both who and that can be used. For a thing, both which and that can be used. The pronoun can often be omitted when it is the object, as in the station (that) we visited. In a non-defining clause, use who for a person or which for a thing. Keep the relative word. For example, Our station, which opened last year, has two platforms. Keep the relative pronoun when it is the subject. In the colleague who helped me, who is the subject of helped.",
           "wide": true,
-          "titleZh": "用法辨析"
+          "titleZh": "用法辨析",
+          "htmlZh": "<p lang=\"zh-CN\">限制性定语从句中，指人时可用 who 或 that，指物时可用 which 或 that。关系代词作宾语时常可省略，如 the station (that) we visited。</p><p lang=\"zh-CN\">非限制性定语从句中，指人用 who，指物用 which，保留关系词。例如 Our station, which opened last year, has two platforms。</p><p lang=\"zh-CN\">关系代词在从句中作主语时需要保留，如 the colleague who helped me 中，who 是 helped 的主语。</p>",
+          "textZh": "限制性定语从句中，指人时可用 who 或 that，指物时可用 which 或 that。关系代词作宾语时常可省略，如 the station (that) we visited。 非限制性定语从句中，指人用 who，指物用 which，保留关系词。例如 Our station, which opened last year, has two platforms。 关系代词在从句中作主语时需要保留，如 the colleague who helped me 中，who 是 helped 的主语。",
+          "bodySource": "local"
         },
         {
           "id": "25-5",
           "title": "Typical mistakes",
-          "html": "<ul><li>Use who for people and which for things in relative clauses.</li></ul>",
-          "text": "Use who for people and which for things in relative clauses.",
+          "html": "<p lang=\"en\">Use commas for a non-defining clause and keep its relative word. In this construction, use who or which. That cannot introduce a non-defining clause. Choose where only when you need a place expression inside the clause.</p>",
+          "text": "Use commas for a non-defining clause and keep its relative word. In this construction, use who or which. That cannot introduce a non-defining clause. Choose where only when you need a place expression inside the clause.",
           "wide": true,
-          "titleZh": "常见错误"
+          "titleZh": "常见错误",
+          "htmlZh": "<p lang=\"zh-CN\">给非限制性定语从句加上逗号，并保留关系词，指人用 who，指物用 which。从句内部需要地点状语时才选 where。</p>",
+          "textZh": "给非限制性定语从句加上逗号，并保留关系词，指人用 who，指物用 which。从句内部需要地点状语时才选 where。",
+          "bodySource": "local"
         },
         {
           "id": "25-6",
@@ -3066,12 +3084,12 @@
       "title": "Five basic sentence patterns",
       "level": "A2",
       "groupId": 2,
-      "description": "Find the verb and look at what follows it. Does it take an object, describe the subject or give more information about the object?",
+      "description": "Find the subject and verb. Some verbs can stand alone. Others need a subject complement, one or two objects, or an object with its own complement.",
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "sentence-structure",
+        "grammar-notebook"
       ],
       "sections": [
         {
@@ -3122,8 +3140,8 @@
         {
           "id": "1001-3",
           "title": "Two objects or an object complement?",
-          "html": "<p lang=\"en\">After give, you can name the recipient first and the thing given second. After verbs such as make or elect, a complement tells us the state or role of the object.</p><p lang=\"en\"><strong>We gave Maya a badge.</strong></p><p lang=\"en\"><strong>We elected Maya chair.</strong></p>",
-          "text": "After give, you can name the recipient first and the thing given second. After verbs such as make or elect, a complement tells us the state or role of the object. We gave Maya a badge. We elected Maya chair.",
+          "html": "<p lang=\"en\">Look at the two parts after the verb. In gave Maya a badge, Maya is the recipient and a badge is the thing she received. In elected Maya chair, chair tells you what Maya became. It describes the object Maya and is called an object complement.</p><p lang=\"en\"><strong>We gave Maya a badge.</strong></p><p lang=\"en\"><strong>We elected Maya chair.</strong></p>",
+          "text": "Look at the two parts after the verb. In gave Maya a badge, Maya is the recipient and a badge is the thing she received. In elected Maya chair, chair tells you what Maya became. It describes the object Maya and is called an object complement. We gave Maya a badge. We elected Maya chair.",
           "wide": false,
           "check": {
             "prompt": "In “They painted the door blue”, what does “blue” describe?",
@@ -3134,8 +3152,8 @@
               "how often they painted"
             ],
             "answer": 2,
-            "explanation": "Blue tells us the colour of the door after it was painted. It is an object complement.",
-            "explanationZh": "blue 描述宾语 the door 完成动作后的颜色，作宾语补足语。",
+            "explanation": "Blue describes the colour of the door after painting. It is the complement of the object, the door.",
+            "explanationZh": "blue 描述门刷完漆后的颜色，是宾语 the door 的补足语。",
             "promptZh": "在“They painted the door blue”中，blue 描述的是什么？",
             "optionsZh": [
               "谁刷了漆",
@@ -3145,8 +3163,8 @@
             ]
           },
           "titleZh": "双宾语与宾语补足语",
-          "htmlZh": "<p lang=\"zh-CN\">give 后面可以先说接受者，再说给予的事物。make 或 elect 后面的补足语描述宾语的状态或身份。</p><p lang=\"en\"><strong>We gave Maya a badge.</strong></p><p lang=\"en\"><strong>We elected Maya chair.</strong></p>",
-          "textZh": "give 后面可以先说接受者，再说给予的事物。make 或 elect 后面的补足语描述宾语的状态或身份。 We gave Maya a badge. We elected Maya chair."
+          "htmlZh": "<p lang=\"zh-CN\">看动词后面两部分的关系。gave Maya a badge 是双宾语，Maya 是收到徽章的人，a badge 是她收到的东西。elected Maya chair 中，chair 说明 Maya 当选后的身份。可以换句话说 Maya became chair，因此 chair 是宾语补足语。</p><p lang=\"en\"><strong>We gave Maya a badge.</strong></p><p lang=\"en\"><strong>We elected Maya chair.</strong></p>",
+          "textZh": "看动词后面两部分的关系。gave Maya a badge 是双宾语，Maya 是收到徽章的人，a badge 是她收到的东西。elected Maya chair 中，chair 说明 Maya 当选后的身份。可以换句话说 Maya became chair，因此 chair 是宾语补足语。 We gave Maya a badge. We elected Maya chair."
         }
       ],
       "faq": [],
@@ -3155,10 +3173,11 @@
         "/grammar/verb-to-be-32"
       ],
       "relatedMaterials": [
-        "/learn/it-is-or-there-is-choosing-the-right-basic-sentence-subject"
+        "/learn/it-is-or-there-is-choosing-the-right-basic-sentence-subject",
+        "/learn/give-me-the-book-basic-object-order-with-two-objects"
       ],
       "titleZh": "五种基本句型",
-      "descriptionZh": "找出谓语，再看动词后面跟的是宾语、表语还是补语。"
+      "descriptionZh": "先找主语和动词，再看句子是否需要表语、一个或两个宾语，或宾语加宾语补足语。"
     },
     {
       "id": 1002,
@@ -3170,15 +3189,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "sentence-structure",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1002-1",
           "title": "Yes/no questions and wh-questions",
-          "html": "<p lang=\"en\">To form a question with be or a modal verb, put it before the subject. Other verbs in the present simple usually need do or does followed by the base form. When who or what is the subject, keep the usual subject–verb order.</p><p lang=\"en\"><strong>Does Nina drive?</strong></p><p lang=\"en\"><strong>Who drives the van?</strong></p>",
-          "text": "To form a question with be or a modal verb, put it before the subject. Other verbs in the present simple usually need do or does followed by the base form. When who or what is the subject, keep the usual subject–verb order. Does Nina drive? Who drives the van?",
+          "html": "<p lang=\"en\">In a yes/no question, be or a modal can go before the subject. With an ordinary verb, use do or does in the present simple or did in the past simple, followed by the base form. In Who drives the van?, who is the subject, so drives follows it directly. In What does Nina drive?, Nina is still the subject. What asks about the object, so the question uses does and the base form drive.</p><p lang=\"en\"><strong>Does Nina drive?</strong></p><p lang=\"en\"><strong>Who drives the van?</strong></p><p lang=\"en\"><strong>What does Nina drive?</strong></p>",
+          "text": "In a yes/no question, be or a modal can go before the subject. With an ordinary verb, use do or does in the present simple or did in the past simple, followed by the base form. In Who drives the van?, who is the subject, so drives follows it directly. In What does Nina drive?, Nina is still the subject. What asks about the object, so the question uses does and the base form drive. Does Nina drive? Who drives the van? What does Nina drive?",
           "wide": false,
           "check": {
             "prompt": "Where ___ your brother keep his bicycle?",
@@ -3193,14 +3212,14 @@
             "explanationZh": "主语 your brother 是第三人称单数。does 承担时态，keep 用原形。"
           },
           "titleZh": "一般疑问句与特殊疑问句",
-          "htmlZh": "<p lang=\"zh-CN\">be 和情态动词可移到主语前。一般现在时的实义动词常借助 do 或 does，后接原形。询问主语时通常保留陈述语序。</p><p lang=\"en\"><strong>Does Nina drive?</strong></p><p lang=\"en\"><strong>Who drives the van?</strong></p>",
-          "textZh": "be 和情态动词可移到主语前。一般现在时的实义动词常借助 do 或 does，后接原形。询问主语时通常保留陈述语序。 Does Nina drive? Who drives the van?"
+          "htmlZh": "<p lang=\"zh-CN\">一般疑问句中，be 或情态动词可以移到主语前。普通实义动词在一般现在时用 do 或 does 来提问，一般过去时用 did，后面接动词原形。问“谁开车”时，who 就是主语，直接说 Who drives the van? 问“Nina 开什么”时，主语仍是 Nina，what 是宾语，问句用 What does Nina drive?</p><p lang=\"en\"><strong>Does Nina drive?</strong></p><p lang=\"en\"><strong>Who drives the van?</strong></p><p lang=\"en\"><strong>What does Nina drive?</strong></p>",
+          "textZh": "一般疑问句中，be 或情态动词可以移到主语前。普通实义动词在一般现在时用 do 或 does 来提问，一般过去时用 did，后面接动词原形。问“谁开车”时，who 就是主语，直接说 Who drives the van? 问“Nina 开什么”时，主语仍是 Nina，what 是宾语，问句用 What does Nina drive? Does Nina drive? Who drives the van? What does Nina drive?"
         },
         {
           "id": "1002-2",
           "title": "Question tags",
-          "html": "<p lang=\"en\">When you ask someone to confirm a statement, a positive statement usually takes a negative tag and a negative statement takes a positive tag. Match the auxiliary in the tag to the verb in the statement.</p><p lang=\"en\"><strong>You haven&#x27;t met Jo, have you?</strong></p>",
-          "text": "When you ask someone to confirm a statement, a positive statement usually takes a negative tag and a negative statement takes a positive tag. Match the auxiliary in the tag to the verb in the statement. You haven't met Jo, have you?",
+          "html": "<p lang=\"en\">To ask for confirmation, usually follow a positive statement with a negative tag or a negative statement with a positive tag. Use the matching form of be, the auxiliary or the modal. With other simple present or simple past verbs and no auxiliary, build the tag with do, does or did.</p><p lang=\"en\"><strong>You haven&#x27;t met Jo, have you?</strong></p><p lang=\"en\"><strong>Jo sent the email, didn&#x27;t she?</strong></p>",
+          "text": "To ask for confirmation, usually follow a positive statement with a negative tag or a negative statement with a positive tag. Use the matching form of be, the auxiliary or the modal. With other simple present or simple past verbs and no auxiliary, build the tag with do, does or did. You haven't met Jo, have you? Jo sent the email, didn't she?",
           "wide": false,
           "check": {
             "prompt": "The tickets were expensive, ___?",
@@ -3215,8 +3234,8 @@
             "explanationZh": "tickets 是复数，主句用 were，附加问句用 weren't they。"
           },
           "titleZh": "反意疑问句",
-          "htmlZh": "<p lang=\"zh-CN\">常见的核实型反意问句中，肯定陈述配否定附加问句，否定陈述配肯定附加问句。附加部分沿用相应的助动词。</p><p lang=\"en\"><strong>You haven&#x27;t met Jo, have you?</strong></p>",
-          "textZh": "常见的核实型反意问句中，肯定陈述配否定附加问句，否定陈述配肯定附加问句。附加部分沿用相应的助动词。 You haven't met Jo, have you?"
+          "htmlZh": "<p lang=\"zh-CN\">用反意疑问句请对方确认时，肯定陈述后通常接否定问句，否定陈述后通常接肯定问句。附加问句沿用前面的 be、助动词或情态动词。一般现在时或一般过去时的陈述句如果只有普通实义动词，附加问句用 do、does 或 did 的相应形式。</p><p lang=\"en\"><strong>You haven&#x27;t met Jo, have you?</strong></p><p lang=\"en\"><strong>Jo sent the email, didn&#x27;t she?</strong></p>",
+          "textZh": "用反意疑问句请对方确认时，肯定陈述后通常接否定问句，否定陈述后通常接肯定问句。附加问句沿用前面的 be、助动词或情态动词。一般现在时或一般过去时的陈述句如果只有普通实义动词，附加问句用 do、does 或 did 的相应形式。 You haven't met Jo, have you? Jo sent the email, didn't she?"
         },
         {
           "id": "1002-3",
@@ -3264,15 +3283,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "describing"
+        "nouns-and-determiners",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1003-1",
           "title": "Cardinal and ordinal numbers",
-          "html": "<p lang=\"en\">Cardinal numbers tell us how many. Ordinal numbers tell us the position in a sequence. Watch for forms such as first, second, third and fifth.</p><p lang=\"en\"><strong>We booked three nights. Our room is on the third floor.</strong></p>",
-          "text": "Cardinal numbers tell us how many. Ordinal numbers tell us the position in a sequence. Watch for forms such as first, second, third and fifth. We booked three nights. Our room is on the third floor.",
+          "html": "<p lang=\"en\">Cardinal numbers tell you how many. Ordinal numbers tell you the position. The first three ordinals are first, second and third. Notice the spelling change from five to fifth.</p><p lang=\"en\"><strong>We booked three nights. Our room is on the third floor.</strong></p>",
+          "text": "Cardinal numbers tell you how many. Ordinal numbers tell you the position. The first three ordinals are first, second and third. Notice the spelling change from five to fifth. We booked three nights. Our room is on the third floor.",
           "wide": false,
           "check": {
             "prompt": "There are five floors. The café is on the ___ floor from the bottom, just above the first.",
@@ -3287,8 +3306,8 @@
             "explanationZh": "说明从下往上的顺序，用序数词 second。"
           },
           "titleZh": "基数词与序数词",
-          "htmlZh": "<p lang=\"zh-CN\">基数词回答多少，序数词说明第几。注意不规则形式 first、second、third 以及 fifth。</p><p lang=\"en\"><strong>We booked three nights. Our room is on the third floor.</strong></p>",
-          "textZh": "基数词回答多少，序数词说明第几。注意不规则形式 first、second、third 以及 fifth。 We booked three nights. Our room is on the third floor."
+          "htmlZh": "<p lang=\"zh-CN\">基数词回答“多少”，序数词说明“第几”。前几个序数词是 first、second、third。five 变成 fifth 时，拼写也会变化。</p><p lang=\"en\"><strong>We booked three nights. Our room is on the third floor.</strong></p>",
+          "textZh": "基数词回答“多少”，序数词说明“第几”。前几个序数词是 first、second、third。five 变成 fifth 时，拼写也会变化。 We booked three nights. Our room is on the third floor."
         },
         {
           "id": "1003-2",
@@ -3316,8 +3335,8 @@
         {
           "id": "1003-3",
           "title": "Measurements before a noun",
-          "html": "<p lang=\"en\">When a number and a unit form a single modifier before a noun, keep the unit singular and join the words with a hyphen. When you state the measurement separately, use the usual singular or plural form.</p><p lang=\"en\"><strong>a ten-minute walk</strong></p><p lang=\"en\"><strong>The walk takes ten minutes.</strong></p>",
-          "text": "When a number and a unit form a single modifier before a noun, keep the unit singular and join the words with a hyphen. When you state the measurement separately, use the usual singular or plural form. a ten-minute walk The walk takes ten minutes.",
+          "html": "<p lang=\"en\">When a number and a unit together describe a following noun, join them with a hyphen and keep the unit singular. When giving the duration separately, use the ordinary singular or plural form of the unit.</p><p lang=\"en\"><strong>a ten-minute walk</strong></p><p lang=\"en\"><strong>The walk takes ten minutes.</strong></p>",
+          "text": "When a number and a unit together describe a following noun, join them with a hyphen and keep the unit singular. When giving the duration separately, use the ordinary singular or plural form of the unit. a ten-minute walk The walk takes ten minutes.",
           "wide": false,
           "check": {
             "prompt": "We took a ___ break between sessions.",
@@ -3332,8 +3351,8 @@
             "explanationZh": "修饰 break 的复合形容词是 ten-minute。"
           },
           "titleZh": "名词前的度量修饰语",
-          "htmlZh": "<p lang=\"zh-CN\">数词与计量名词合在名词前作修饰语时，计量词通常用单数并加连字符；放在系动词后正常计数。</p><p lang=\"en\"><strong>a ten-minute walk</strong></p><p lang=\"en\"><strong>The walk takes ten minutes.</strong></p>",
-          "textZh": "数词与计量名词合在名词前作修饰语时，计量词通常用单数并加连字符；放在系动词后正常计数。 a ten-minute walk The walk takes ten minutes."
+          "htmlZh": "<p lang=\"zh-CN\">数词和单位一起放在名词前面作定语时，通常用连字符连接，单位用单数。单独说一段时间有多长时，按数量选择单位的单复数。</p><p lang=\"en\"><strong>a ten-minute walk</strong></p><p lang=\"en\"><strong>The walk takes ten minutes.</strong></p>",
+          "textZh": "数词和单位一起放在名词前面作定语时，通常用连字符连接，单位用单数。单独说一段时间有多长时，按数量选择单位的单复数。 a ten-minute walk The walk takes ten minutes."
         }
       ],
       "faq": [],
@@ -3355,15 +3374,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "describing"
+        "nouns-and-determiners",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1004-1",
           "title": "Countable and uncountable nouns",
-          "html": "<p lang=\"en\">Countable nouns can go directly after a number. Advice and information are usually uncountable. To count a single item, use a phrase such as a piece of advice.</p><p lang=\"en\"><strong>She offered two suggestions and a piece of advice.</strong></p>",
-          "text": "Countable nouns can go directly after a number. Advice and information are usually uncountable. To count a single item, use a phrase such as a piece of advice. She offered two suggestions and a piece of advice.",
+          "html": "<p lang=\"en\">A countable noun can go directly after a number. Advice and information are usually uncountable. For one suggestion, you can say a piece of advice. Some nouns change with their meaning. Paper as a material is uncountable, so use a sheet of paper for one sheet. A paper can also mean a research article, and you can count two papers.</p><p lang=\"en\"><strong>She offered two suggestions and a piece of advice.</strong></p><p lang=\"en\"><strong>We need some paper for the printer.</strong></p><p lang=\"en\"><strong>She published two papers on sleep.</strong></p>",
+          "text": "A countable noun can go directly after a number. Advice and information are usually uncountable. For one suggestion, you can say a piece of advice. Some nouns change with their meaning. Paper as a material is uncountable, so use a sheet of paper for one sheet. A paper can also mean a research article, and you can count two papers. She offered two suggestions and a piece of advice. We need some paper for the printer. She published two papers on sleep.",
           "wide": false,
           "check": {
             "prompt": "Could you give me ___ about the route?",
@@ -3378,8 +3397,8 @@
             "explanationZh": "advice 在这里不可数，可与 some 连用。"
           },
           "titleZh": "可数名词与不可数名词",
-          "htmlZh": "<p lang=\"zh-CN\">可数名词能直接计数。advice、information 等通常用作不可数名词；要数出一条时，用 a piece of。</p><p lang=\"en\"><strong>She offered two suggestions and a piece of advice.</strong></p>",
-          "textZh": "可数名词能直接计数。advice、information 等通常用作不可数名词；要数出一条时，用 a piece of。 She offered two suggestions and a piece of advice."
+          "htmlZh": "<p lang=\"zh-CN\">可数名词能直接跟在数词后面。advice 和 information 通常不可数，表示一条建议可以说 a piece of advice。有些名词要看句中的意思。paper 指打印用的纸时不可数，一张纸说 a sheet of paper。paper 指论文时可数，两篇论文可以说 two papers。</p><p lang=\"en\"><strong>She offered two suggestions and a piece of advice.</strong></p><p lang=\"en\"><strong>We need some paper for the printer.</strong></p><p lang=\"en\"><strong>She published two papers on sleep.</strong></p>",
+          "textZh": "可数名词能直接跟在数词后面。advice 和 information 通常不可数，表示一条建议可以说 a piece of advice。有些名词要看句中的意思。paper 指打印用的纸时不可数，一张纸说 a sheet of paper。paper 指论文时可数，两篇论文可以说 two papers。 She offered two suggestions and a piece of advice. We need some paper for the printer. She published two papers on sleep."
         },
         {
           "id": "1004-2",
@@ -3410,7 +3429,7 @@
           "text": "Usually add ’s to a singular noun to show possession. A regular plural ending in -s takes an apostrophe after the s. An irregular plural such as children still takes ’s. the teacher’s desk the teachers’ room the children’s books",
           "wide": false,
           "check": {
-            "prompt": "Several teachers share one office. It is the ___ office.",
+            "prompt": "Several teachers share one office. Which possessive form of “teacher” completes “the ___ office”?",
             "options": [
               "teacher",
               "teachers’",
@@ -3419,7 +3438,8 @@
             ],
             "answer": 1,
             "explanation": "Several teachers share the office. Add the apostrophe after the final s in teachers: teachers’ office.",
-            "explanationZh": "办公室属于多位老师，在复数 teachers 后加撇号。"
+            "explanationZh": "办公室属于多位老师，在复数 teachers 后加撇号。",
+            "promptZh": "几位老师共用一间办公室。要表达这几位老师共有，应在 the ___ office 中填入 teacher 的哪种所有格形式？"
           },
           "titleZh": "名词所有格",
           "htmlZh": "<p lang=\"zh-CN\">单数名词一般加 ’s；以 s 结尾的规则复数通常只加撇号。不规则复数如 children 仍加 ’s。</p><p lang=\"en\"><strong>the teacher’s desk</strong></p><p lang=\"en\"><strong>the teachers’ room</strong></p><p lang=\"en\"><strong>the children’s books</strong></p>",
@@ -3447,15 +3467,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "describing"
+        "nouns-and-determiners",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1005-1",
           "title": "Subject and object pronouns",
-          "html": "<p lang=\"en\">Use subject forms such as I, she and they for the subject. Use object forms such as me, her and them after a verb or preposition when they are its object.</p><p lang=\"en\"><strong>They called us.</strong></p><p lang=\"en\"><strong>The letter is for her.</strong></p>",
-          "text": "Use subject forms such as I, she and they for the subject. Use object forms such as me, her and them after a verb or preposition when they are its object. They called us. The letter is for her.",
+          "html": "<p lang=\"en\">First ask who or what the pronoun refers to. Then find its role in the sentence. Use subject forms such as I, she and they for the subject. Use object forms such as me, her and them for the object of a verb or preposition. To refer back to the tickets as the object of put, use them.</p><p lang=\"en\"><strong>They called us.</strong></p><p lang=\"en\"><strong>The letter is for her.</strong></p><p lang=\"en\"><strong>I found the tickets and put them in my pocket.</strong></p>",
+          "text": "First ask who or what the pronoun refers to. Then find its role in the sentence. Use subject forms such as I, she and they for the subject. Use object forms such as me, her and them for the object of a verb or preposition. To refer back to the tickets as the object of put, use them. They called us. The letter is for her. I found the tickets and put them in my pocket.",
           "wide": false,
           "check": {
             "prompt": "The guide saved two seats for Sam and ___.",
@@ -3470,14 +3490,14 @@
             "explanationZh": "for 后的并列成分是宾语。去掉 Sam and，就能看出 for me。"
           },
           "titleZh": "主格与宾格",
-          "htmlZh": "<p lang=\"zh-CN\">主语位置用 I、she、they 等主格；动词或介词的宾语位置用 me、her、them 等宾格。</p><p lang=\"en\"><strong>They called us.</strong></p><p lang=\"en\"><strong>The letter is for her.</strong></p>",
-          "textZh": "主语位置用 I、she、they 等主格；动词或介词的宾语位置用 me、her、them 等宾格。 They called us. The letter is for her."
+          "htmlZh": "<p lang=\"zh-CN\">先看代词指谁或什么，再看它在句中做什么。主语用 I、she、they 等主格，动词或介词的宾语用 me、her、them 等宾格。用代词指代前文的复数名词 tickets 时，若它作 put 的宾语，就用 them。</p><p lang=\"en\"><strong>They called us.</strong></p><p lang=\"en\"><strong>The letter is for her.</strong></p><p lang=\"en\"><strong>I found the tickets and put them in my pocket.</strong></p>",
+          "textZh": "先看代词指谁或什么，再看它在句中做什么。主语用 I、she、they 等主格，动词或介词的宾语用 me、her、them 等宾格。用代词指代前文的复数名词 tickets 时，若它作 put 的宾语，就用 them。 They called us. The letter is for her. I found the tickets and put them in my pocket."
         },
         {
           "id": "1005-2",
           "title": "Possessive forms",
-          "html": "<p lang=\"en\">My, your and our come before a noun. Mine, yours and ours can stand alone for something already mentioned.</p><p lang=\"en\"><strong>This is my coat. The blue one is yours.</strong></p>",
-          "text": "My, your and our come before a noun. Mine, yours and ours can stand alone for something already mentioned. This is my coat. The blue one is yours.",
+          "html": "<p lang=\"en\">Possessive determiners such as my, your and our go before a noun, as in my coat. Like the, my comes before a number. Say the two bags to identify a particular pair or my two bags to say whose they are. Choose one determiner for that position. Possessive pronouns such as mine, yours and ours can stand alone. In the coat example, yours stands for your coat.</p><p lang=\"en\"><strong>This is my coat. The blue one is yours.</strong></p><p lang=\"en\"><strong>The two bags are by the door.</strong></p><p lang=\"en\"><strong>My two bags are by the door.</strong></p>",
+          "text": "Possessive determiners such as my, your and our go before a noun, as in my coat. Like the, my comes before a number. Say the two bags to identify a particular pair or my two bags to say whose they are. Choose one determiner for that position. Possessive pronouns such as mine, yours and ours can stand alone. In the coat example, yours stands for your coat. This is my coat. The blue one is yours. The two bags are by the door. My two bags are by the door.",
           "wide": false,
           "check": {
             "prompt": "That umbrella belongs to us. It is ___.",
@@ -3491,9 +3511,9 @@
             "explanation": "No noun follows the gap. Ours stands alone and means “our umbrella”.",
             "explanationZh": "空后没有名词，用可以独立作表语的 ours。"
           },
-          "titleZh": "物主形式",
-          "htmlZh": "<p lang=\"zh-CN\">my、your、our 后面接名词；mine、yours、ours 可以独立指代上文提到的东西。</p><p lang=\"en\"><strong>This is my coat. The blue one is yours.</strong></p>",
-          "textZh": "my、your、our 后面接名词；mine、yours、ours 可以独立指代上文提到的东西。 This is my coat. The blue one is yours."
+          "titleZh": "两种物主代词",
+          "htmlZh": "<p lang=\"zh-CN\">my、your、our 是形容词性物主代词，后面接名词，如 my coat。my 和冠词 the 都在名词短语中起限定作用。说到特定的两个包可以用 the two bags，说明它们属于我则用 my two bags。这里两者都放在 two 前面，选用其中一个。mine、yours、ours 是名词性物主代词，可以单独使用，下面的 yours 代替 your coat。</p><p lang=\"en\"><strong>This is my coat. The blue one is yours.</strong></p><p lang=\"en\"><strong>The two bags are by the door.</strong></p><p lang=\"en\"><strong>My two bags are by the door.</strong></p>",
+          "textZh": "my、your、our 是形容词性物主代词，后面接名词，如 my coat。my 和冠词 the 都在名词短语中起限定作用。说到特定的两个包可以用 the two bags，说明它们属于我则用 my two bags。这里两者都放在 two 前面，选用其中一个。mine、yours、ours 是名词性物主代词，可以单独使用，下面的 yours 代替 your coat。 This is my coat. The blue one is yours. The two bags are by the door. My two bags are by the door."
         },
         {
           "id": "1005-3",
@@ -3502,7 +3522,7 @@
           "text": "Use a reflexive pronoun as the object when the subject acts on itself. A reflexive pronoun can also emphasise that someone did something personally. Maya saw herself in the mirror. I fixed it myself.",
           "wide": false,
           "check": {
-            "prompt": "Leo slipped and hurt ___ while skating alone.",
+            "prompt": "Leo said he slipped and hurt ___ while skating.",
             "options": [
               "itself",
               "ourselves",
@@ -3510,8 +3530,8 @@
               "themselves"
             ],
             "answer": 2,
-            "explanation": "Leo is both the subject and the person he hurt. The reflexive form is himself.",
-            "explanationZh": "Leo 是受伤的人，也是动作的主语，对应 himself。"
+            "explanation": "He is both the subject of hurt and the person who got hurt, so use the reflexive pronoun himself.",
+            "explanationZh": "he 既是受伤的人，也是 hurt 的主语。主语和宾语指同一个人，这里用 himself。"
           },
           "titleZh": "反身代词",
           "htmlZh": "<p lang=\"zh-CN\">动作回到主语本人时，宾语用反身代词；反身代词也可以强调亲自做某事。</p><p lang=\"en\"><strong>Maya saw herself in the mirror.</strong></p><p lang=\"en\"><strong>I fixed it myself.</strong></p>",
@@ -3540,8 +3560,8 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "prepositions",
+        "grammar-notebook"
       ],
       "sections": [
         {
@@ -3569,8 +3589,8 @@
         {
           "id": "1006-2",
           "title": "Prepositions of place",
-          "html": "<p lang=\"en\">Use in when something is inside a space. Use on when it rests on or touches a surface. Use at when you think of a place as a point where something happens or where people meet.</p><p lang=\"en\"><strong>The keys are in the drawer.</strong></p><p lang=\"en\"><strong>Meet me at the entrance.</strong></p>",
-          "text": "Use in when something is inside a space. Use on when it rests on or touches a surface. Use at when you think of a place as a point where something happens or where people meet. The keys are in the drawer. Meet me at the entrance.",
+          "html": "<p lang=\"en\">Use in for something inside a space and on for something on a surface. The same station can be a meeting point or a building. Use at the station to give the meeting place. Use in the station to say the lockers are inside the building.</p><p lang=\"en\"><strong>The keys are in the drawer.</strong></p><p lang=\"en\"><strong>Meet me at the entrance.</strong></p><p lang=\"en\"><strong>Meet me at the station.</strong></p><p lang=\"en\"><strong>The lockers are in the station.</strong></p>",
+          "text": "Use in for something inside a space and on for something on a surface. The same station can be a meeting point or a building. Use at the station to give the meeting place. Use in the station to say the lockers are inside the building. The keys are in the drawer. Meet me at the entrance. Meet me at the station. The lockers are in the station.",
           "wide": false,
           "check": {
             "prompt": "The notice is stuck ___ the surface of the door.",
@@ -3585,8 +3605,8 @@
             "explanationZh": "告示贴在门的表面，位置关系用 on。"
           },
           "titleZh": "地点介词",
-          "htmlZh": "<p lang=\"zh-CN\">in 强调处于空间内，on 表示在表面上，at 可以把地点看作活动或会合的点。</p><p lang=\"en\"><strong>The keys are in the drawer.</strong></p><p lang=\"en\"><strong>Meet me at the entrance.</strong></p>",
-          "textZh": "in 强调处于空间内，on 表示在表面上，at 可以把地点看作活动或会合的点。 The keys are in the drawer. Meet me at the entrance."
+          "htmlZh": "<p lang=\"zh-CN\">说物体在某个空间里面时常用 in，在表面上常用 on。把同一个车站当作会合地点，可以说 at the station。要说储物柜在车站里面，就用 in the station。</p><p lang=\"en\"><strong>The keys are in the drawer.</strong></p><p lang=\"en\"><strong>Meet me at the entrance.</strong></p><p lang=\"en\"><strong>Meet me at the station.</strong></p><p lang=\"en\"><strong>The lockers are in the station.</strong></p>",
+          "textZh": "说物体在某个空间里面时常用 in，在表面上常用 on。把同一个车站当作会合地点，可以说 at the station。要说储物柜在车站里面，就用 in the station。 The keys are in the drawer. Meet me at the entrance. Meet me at the station. The lockers are in the station."
         },
         {
           "id": "1006-3",
@@ -3632,15 +3652,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "sentence-structure",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1007-1",
           "title": "Finding the head noun",
-          "html": "<p lang=\"en\">A prepositional phrase between the subject and verb may contain another noun. The verb agrees with the head noun of the subject.</p><p lang=\"en\"><strong>The box of spare keys is on the shelf.</strong></p>",
-          "text": "A prepositional phrase between the subject and verb may contain another noun. The verb agrees with the head noun of the subject. The box of spare keys is on the shelf.",
+          "html": "<p lang=\"en\">The box of spare keys names one box, so it takes a singular verb. A lot of keys refers to several keys, so it takes a plural verb. Compare the two uses of number below. A number of orders means several orders and takes are. The number of orders refers to a single figure and takes is.</p><p lang=\"en\"><strong>The box of spare keys is on the shelf.</strong></p><p lang=\"en\"><strong>A number of orders are late.</strong></p><p lang=\"en\"><strong>The number of orders is rising.</strong></p>",
+          "text": "The box of spare keys names one box, so it takes a singular verb. A lot of keys refers to several keys, so it takes a plural verb. Compare the two uses of number below. A number of orders means several orders and takes are. The number of orders refers to a single figure and takes is. The box of spare keys is on the shelf. A number of orders are late. The number of orders is rising.",
           "wide": false,
           "check": {
             "prompt": "The list of names ___ on my desk every morning.",
@@ -3655,8 +3675,8 @@
             "explanationZh": "中心词是单数 list，of names 只是修饰语。"
           },
           "titleZh": "找出主语中心词",
-          "htmlZh": "<p lang=\"zh-CN\">主语与谓语之间的介词短语可能带有另一个名词。谓语的数由主语中心词决定。</p><p lang=\"en\"><strong>The box of spare keys is on the shelf.</strong></p>",
-          "textZh": "主语与谓语之间的介词短语可能带有另一个名词。谓语的数由主语中心词决定。 The box of spare keys is on the shelf."
+          "htmlZh": "<p lang=\"zh-CN\">在 the box of spare keys 中，整个主语说的是一个盒子，用单数谓语。a lot of keys 说的是多把钥匙，用复数谓语。下面两个例句里，a number of orders 指若干笔订单，用 are。the number of orders 指订单数这个数字，用 is。</p><p lang=\"en\"><strong>The box of spare keys is on the shelf.</strong></p><p lang=\"en\"><strong>A number of orders are late.</strong></p><p lang=\"en\"><strong>The number of orders is rising.</strong></p>",
+          "textZh": "在 the box of spare keys 中，整个主语说的是一个盒子，用单数谓语。a lot of keys 说的是多把钥匙，用复数谓语。下面两个例句里，a number of orders 指若干笔订单，用 are。the number of orders 指订单数这个数字，用 is。 The box of spare keys is on the shelf. A number of orders are late. The number of orders is rising."
         },
         {
           "id": "1007-2",
@@ -3715,7 +3735,9 @@
         "/grammar/present-simple-2",
         "/grammar/there-is-there-are-33"
       ],
-      "relatedMaterials": [],
+      "relatedMaterials": [
+        "/learn/each-every-all-and-whole-choosing-the-right-determiner"
+      ],
       "titleZh": "主谓一致",
       "descriptionZh": "找到主语中心词，再判断谓语用单数还是复数。"
     },
@@ -3729,15 +3751,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "describing"
+        "describing",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1008-1",
           "title": "Describing a noun or an action",
-          "html": "<p lang=\"en\">An adjective describes a noun or describes the subject after a linking verb. An adverb of manner tells us how someone does something.</p><p lang=\"en\"><strong>a careful driver</strong></p><p lang=\"en\"><strong>The driver stopped carefully.</strong></p>",
-          "text": "An adjective describes a noun or describes the subject after a linking verb. An adverb of manner tells us how someone does something. a careful driver The driver stopped carefully.",
+          "html": "<p lang=\"en\">An adjective can describe a noun or describe the subject after a linking verb. After a verb and its object, ask what the last word describes. In wiped the table dry, the adjective dry tells you the state of the table after wiping. In wiped the table carefully, the adverb carefully tells you how the wiping was done.</p><p lang=\"en\"><strong>a careful driver</strong></p><p lang=\"en\"><strong>The driver stopped carefully.</strong></p><p lang=\"en\"><strong>She wiped the table dry.</strong></p><p lang=\"en\"><strong>She wiped the table carefully.</strong></p>",
+          "text": "An adjective can describe a noun or describe the subject after a linking verb. After a verb and its object, ask what the last word describes. In wiped the table dry, the adjective dry tells you the state of the table after wiping. In wiped the table carefully, the adverb carefully tells you how the wiping was done. a careful driver The driver stopped carefully. She wiped the table dry. She wiped the table carefully.",
           "wide": false,
           "check": {
             "prompt": "The pianist played the final passage ___.",
@@ -3752,8 +3774,8 @@
             "explanationZh": "空格修饰演奏动作 played，用方式副词 beautifully。"
           },
           "titleZh": "修饰名词与动作",
-          "htmlZh": "<p lang=\"zh-CN\">形容词可修饰名词或在系动词后描述主语；方式副词说明动作怎样发生。</p><p lang=\"en\"><strong>a careful driver</strong></p><p lang=\"en\"><strong>The driver stopped carefully.</strong></p>",
-          "textZh": "形容词可修饰名词或在系动词后描述主语；方式副词说明动作怎样发生。 a careful driver The driver stopped carefully."
+          "htmlZh": "<p lang=\"zh-CN\">形容词可以修饰名词，也可以在系动词后描述主语。动词后有宾语时，还要分清说的是宾语的状态，还是动作的方式。wiped the table dry 中的 dry 是形容词，说明桌子擦完后是干的。wiped the table carefully 中的 carefully 是副词，说明擦桌子时很仔细。</p><p lang=\"en\"><strong>a careful driver</strong></p><p lang=\"en\"><strong>The driver stopped carefully.</strong></p><p lang=\"en\"><strong>She wiped the table dry.</strong></p><p lang=\"en\"><strong>She wiped the table carefully.</strong></p>",
+          "textZh": "形容词可以修饰名词，也可以在系动词后描述主语。动词后有宾语时，还要分清说的是宾语的状态，还是动作的方式。wiped the table dry 中的 dry 是形容词，说明桌子擦完后是干的。wiped the table carefully 中的 carefully 是副词，说明擦桌子时很仔细。 a careful driver The driver stopped carefully. She wiped the table dry. She wiped the table carefully."
         },
         {
           "id": "1008-2",
@@ -3803,7 +3825,8 @@
       "faq": [],
       "relatedRules": [
         "/grammar/comparative-and-superlative-adjectives-17",
-        "/grammar/adverbs-of-frequency-18"
+        "/grammar/adverbs-of-frequency-18",
+        "/grammar/sentence-patterns-1001"
       ],
       "relatedMaterials": [
         "/learn/hard-vs-hardly-late-vs-lately-and-near-vs-nearly-adjectives-and-adverbs-that-change-meaning"
@@ -3814,22 +3837,22 @@
     {
       "id": 1009,
       "slug": "verb-patterns-and-particles-1009",
-      "title": "Verb patterns and particles",
+      "title": "How verbs take objects",
       "level": "B1",
       "groupId": 3,
-      "description": "See which verbs take a direct object and where the object goes when a verb has a particle or a preposition.",
+      "description": "Compare discuss the plan with talk about the plan, then see why the object goes in different places in turn it off and look after it.",
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "verbs"
+        "verbs",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1009-1",
           "title": "Transitive and intransitive verbs",
-          "html": "<p lang=\"en\">A transitive verb takes a direct object. Other verbs use a preposition before the person or thing involved. Some verbs allow both transitive and intransitive uses.</p><p lang=\"en\"><strong>We discussed the plan.</strong></p><p lang=\"en\"><strong>We talked about the plan.</strong></p>",
-          "text": "A transitive verb takes a direct object. Other verbs use a preposition before the person or thing involved. Some verbs allow both transitive and intransitive uses. We discussed the plan. We talked about the plan.",
+          "html": "<p lang=\"en\">A transitive verb takes a direct object. Other verbs use a preposition before the person or thing involved. Some verbs allow both transitive and intransitive uses.</p><p lang=\"en\"><strong>We discussed the plan.</strong></p><p lang=\"en\"><strong>We talked about the plan.</strong></p><p lang=\"en\">Check what the combination means in the sentence. Turn up meaning ‘arrive’ needs no object. When it means ‘increase the volume’, the thing you turn up is its object.</p><p lang=\"en\"><strong>Two guests turned up late.</strong></p><p lang=\"en\"><strong>I turned the volume up.</strong></p>",
+          "text": "A transitive verb takes a direct object. Other verbs use a preposition before the person or thing involved. Some verbs allow both transitive and intransitive uses. We discussed the plan. We talked about the plan. Check what the combination means in the sentence. Turn up meaning ‘arrive’ needs no object. When it means ‘increase the volume’, the thing you turn up is its object. Two guests turned up late. I turned the volume up.",
           "wide": false,
           "check": {
             "prompt": "Which sentence uses “discuss” correctly?",
@@ -3845,14 +3868,14 @@
             "promptZh": "哪个句子中 discuss 的用法正确？"
           },
           "titleZh": "及物动词与不及物动词",
-          "htmlZh": "<p lang=\"zh-CN\">及物用法直接接宾语。有些动词要借助介词才能交代对象，也有动词兼具不同用法。</p><p lang=\"en\"><strong>We discussed the plan.</strong></p><p lang=\"en\"><strong>We talked about the plan.</strong></p>",
-          "textZh": "及物用法直接接宾语。有些动词要借助介词才能交代对象，也有动词兼具不同用法。 We discussed the plan. We talked about the plan."
+          "htmlZh": "<p lang=\"zh-CN\">及物用法直接接宾语。有些动词要借助介词才能交代对象，也有动词兼具不同用法。</p><p lang=\"en\"><strong>We discussed the plan.</strong></p><p lang=\"en\"><strong>We talked about the plan.</strong></p><p lang=\"zh-CN\">先看整个搭配在句中是什么意思。turn up 表示“到场”时可以独立作谓语。表示“调大音量”时，要调大的东西就是它的宾语。</p><p lang=\"en\"><strong>Two guests turned up late.</strong></p><p lang=\"en\"><strong>I turned the volume up.</strong></p>",
+          "textZh": "及物用法直接接宾语。有些动词要借助介词才能交代对象，也有动词兼具不同用法。 We discussed the plan. We talked about the plan. 先看整个搭配在句中是什么意思。turn up 表示“到场”时可以独立作谓语。表示“调大音量”时，要调大的东西就是它的宾语。 Two guests turned up late. I turned the volume up."
         },
         {
           "id": "1009-2",
           "title": "Separable phrasal verbs",
-          "html": "<p lang=\"en\">With a separable phrasal verb such as turn off, a noun can go before or after the particle. An unstressed personal pronoun normally goes between the verb and the particle.</p><p lang=\"en\"><strong>Turn off the light.</strong></p><p lang=\"en\"><strong>Turn it off.</strong></p>",
-          "text": "With a separable phrasal verb such as turn off, a noun can go before or after the particle. An unstressed personal pronoun normally goes between the verb and the particle. Turn off the light. Turn it off.",
+          "html": "<p lang=\"en\">Turn off means to switch something off. The word off is a particle. A noun phrase such as the light can go before or after off. An unstressed object pronoun such as it goes between turn and off.</p><p lang=\"en\"><strong>Turn off the light.</strong></p><p lang=\"en\"><strong>Turn the light off.</strong></p><p lang=\"en\"><strong>Turn it off.</strong></p>",
+          "text": "Turn off means to switch something off. The word off is a particle. A noun phrase such as the light can go before or after off. An unstressed object pronoun such as it goes between turn and off. Turn off the light. Turn the light off. Turn it off.",
           "wide": false,
           "check": {
             "prompt": "The radio is too loud. Please ___.",
@@ -3867,8 +3890,8 @@
             "explanationZh": "it 放在 turn 与 down 之间。"
           },
           "titleZh": "可分短语动词",
-          "htmlZh": "<p lang=\"zh-CN\">turn off 等可分短语动词接普通名词时位置较灵活，接非重读人称代词时通常放在动词和小品词之间。</p><p lang=\"en\"><strong>Turn off the light.</strong></p><p lang=\"en\"><strong>Turn it off.</strong></p>",
-          "textZh": "turn off 等可分短语动词接普通名词时位置较灵活，接非重读人称代词时通常放在动词和小品词之间。 Turn off the light. Turn it off."
+          "htmlZh": "<p lang=\"zh-CN\">turn off 合起来表示“关掉”，其中的 off 叫作小品词（particle）。宾语是 the light 这样的普通名词短语时，可以放在 off 的前面或后面。换成不重读的 it 时，就放在 turn 和 off 之间。</p><p lang=\"en\"><strong>Turn off the light.</strong></p><p lang=\"en\"><strong>Turn the light off.</strong></p><p lang=\"en\"><strong>Turn it off.</strong></p>",
+          "textZh": "turn off 合起来表示“关掉”，其中的 off 叫作小品词（particle）。宾语是 the light 这样的普通名词短语时，可以放在 off 的前面或后面。换成不重读的 it 时，就放在 turn 和 off 之间。 Turn off the light. Turn the light off. Turn it off."
         },
         {
           "id": "1009-3",
@@ -3885,10 +3908,10 @@
               "look after she"
             ],
             "answer": 2,
-            "explanation": "Use the object pronoun her after the preposition after: look after her.",
-            "explanationZh": "look after 的代词宾语用 her，放在 after 后。"
+            "explanation": "Look after means to take care of someone or something. Put the object pronoun her after the preposition after.",
+            "explanationZh": "look after 表示“照顾”，after 后接宾格 her，指上文的猫。"
           },
-          "titleZh": "介词动词",
+          "titleZh": "宾语放在介词后",
           "htmlZh": "<p lang=\"zh-CN\">look after 等组合中的介词要放在宾语前，即使宾语换成代词也保持这一位置。</p><p lang=\"en\"><strong>We look after the plants.</strong></p><p lang=\"en\"><strong>We look after them.</strong></p>",
           "textZh": "look after 等组合中的介词要放在宾语前，即使宾语换成代词也保持这一位置。 We look after the plants. We look after them."
         }
@@ -3899,8 +3922,8 @@
         "/grammar/modal-verbs-must-should-have-to-may-19"
       ],
       "relatedMaterials": [],
-      "titleZh": "动词搭配与小品词",
-      "descriptionZh": "区分及物与不及物用法，以及动词后面的小品词和介词。"
+      "titleZh": "动词怎么接宾语",
+      "descriptionZh": "比较 discuss the plan 和 talk about the plan，再用 turn it off 和 look after it 看代词宾语放在哪里。"
     },
     {
       "id": 1010,
@@ -3912,15 +3935,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "clauses",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1010-1",
           "title": "Subject clauses and subject complements",
-          "html": "<p lang=\"en\">A whole clause can act as the subject or follow be to explain the subject. That can introduce a statement. What also plays a role, such as subject or object, inside its own clause.</p><p lang=\"en\"><strong>What we need is time.</strong></p><p lang=\"en\"><strong>The problem is that the key is missing.</strong></p>",
-          "text": "A whole clause can act as the subject or follow be to explain the subject. That can introduce a statement. What also plays a role, such as subject or object, inside its own clause. What we need is time. The problem is that the key is missing.",
+          "html": "<p lang=\"en\">In What we need is time, what is the object of need, and the whole clause What we need is the subject. In The problem is that the key is missing, that introduces a complete statement. The whole clause follows is and gives the content of the problem.</p><p lang=\"en\"><strong>What we need is time.</strong></p><p lang=\"en\"><strong>The problem is that the key is missing.</strong></p><p lang=\"en\">Compare three ways to use the same information. In the first sentence, the whole that-clause is the subject, so keep that at the start. In the second, it fills the subject position and the clause comes at the end. After noticed in the third, the clause is the object and that is optional.</p><p lang=\"en\"><strong>That the door was unlocked surprised us.</strong></p><p lang=\"en\"><strong>It surprised us that the door was unlocked.</strong></p><p lang=\"en\"><strong>We noticed (that) the door was unlocked.</strong></p>",
+          "text": "In What we need is time, what is the object of need, and the whole clause What we need is the subject. In The problem is that the key is missing, that introduces a complete statement. The whole clause follows is and gives the content of the problem. What we need is time. The problem is that the key is missing. Compare three ways to use the same information. In the first sentence, the whole that-clause is the subject, so keep that at the start. In the second, it fills the subject position and the clause comes at the end. After noticed in the third, the clause is the object and that is optional. That the door was unlocked surprised us. It surprised us that the door was unlocked. We noticed (that) the door was unlocked.",
           "wide": false,
           "check": {
             "prompt": "___ she said surprised everyone.",
@@ -3935,14 +3958,14 @@
             "explanationZh": "从句中 said 缺少宾语，What 补上宾语并引导整个主语从句。"
           },
           "titleZh": "主语从句与表语从句",
-          "htmlZh": "<p lang=\"zh-CN\">整个从句可以占据主语位置，也可以放在 be 后说明主语的内容。陈述事实可用 that；what 本身在从句中充当成分。</p><p lang=\"en\"><strong>What we need is time.</strong></p><p lang=\"en\"><strong>The problem is that the key is missing.</strong></p>",
-          "textZh": "整个从句可以占据主语位置，也可以放在 be 后说明主语的内容。陈述事实可用 that；what 本身在从句中充当成分。 What we need is time. The problem is that the key is missing."
+          "htmlZh": "<p lang=\"zh-CN\">在 What we need is time 中，what 作 need 的宾语，整个 What we need 作主语。在 The problem is that the key is missing 中，that 引出完整的陈述，整个从句在 is 后作表语。</p><p lang=\"en\"><strong>What we need is time.</strong></p><p lang=\"en\"><strong>The problem is that the key is missing.</strong></p><p lang=\"zh-CN\">同样是说门没锁，第一句把整个从句放在句首作主语，开头的 that 要保留。第二句用 it 作形式主语，把从句放在后面。第三句中，从句作 noticed 的宾语，that 可以省略。</p><p lang=\"en\"><strong>That the door was unlocked surprised us.</strong></p><p lang=\"en\"><strong>It surprised us that the door was unlocked.</strong></p><p lang=\"en\"><strong>We noticed (that) the door was unlocked.</strong></p>",
+          "textZh": "在 What we need is time 中，what 作 need 的宾语，整个 What we need 作主语。在 The problem is that the key is missing 中，that 引出完整的陈述，整个从句在 is 后作表语。 What we need is time. The problem is that the key is missing. 同样是说门没锁，第一句把整个从句放在句首作主语，开头的 that 要保留。第二句用 it 作形式主语，把从句放在后面。第三句中，从句作 noticed 的宾语，that 可以省略。 That the door was unlocked surprised us. It surprised us that the door was unlocked. We noticed (that) the door was unlocked."
         },
         {
           "id": "1010-2",
           "title": "Embedded questions",
-          "html": "<p lang=\"en\">An embedded question normally uses statement word order. Introduce an embedded yes/no question with whether or if.</p><p lang=\"en\"><strong>Do you know where the bus stops?</strong></p>",
-          "text": "An embedded question normally uses statement word order. Introduce an embedded yes/no question with whether or if. Do you know where the bus stops?",
+          "html": "<p lang=\"en\">Compare Where is the station? with Do you know where the station is? The embedded question uses statement word order. After verbs such as ask and know, whether or if can introduce a yes/no question. Directly after a preposition, use whether.</p><p lang=\"en\"><strong>Do you know where the bus stops?</strong></p><p lang=\"en\">An embedded question about what someone should do can sometimes be shortened to a question word and a to-infinitive. Compare I don’t know which bus I should take with I don’t know which bus to take. In both, the speaker is deciding which bus to take.</p><p lang=\"en\"><strong>I don’t know which bus to take.</strong></p>",
+          "text": "Compare Where is the station? with Do you know where the station is? The embedded question uses statement word order. After verbs such as ask and know, whether or if can introduce a yes/no question. Directly after a preposition, use whether. Do you know where the bus stops? An embedded question about what someone should do can sometimes be shortened to a question word and a to-infinitive. Compare I don’t know which bus I should take with I don’t know which bus to take. In both, the speaker is deciding which bus to take. I don’t know which bus to take.",
           "wide": false,
           "check": {
             "prompt": "Could you tell me ___?",
@@ -3956,15 +3979,15 @@
             "explanation": "In the embedded question after tell me, put the subject the station before the verb is.",
             "explanationZh": "where 引出 tell 的内容，从句里主语 the station 放在 is 前。"
           },
-          "titleZh": "宾语从句中的疑问语序",
-          "htmlZh": "<p lang=\"zh-CN\">疑问词引导的从句作宾语时，通常使用陈述语序。一般疑问的内容可用 whether 或 if 引出。</p><p lang=\"en\"><strong>Do you know where the bus stops?</strong></p>",
-          "textZh": "疑问词引导的从句作宾语时，通常使用陈述语序。一般疑问的内容可用 whether 或 if 引出。 Do you know where the bus stops?"
+          "titleZh": "间接疑问句的语序",
+          "htmlZh": "<p lang=\"zh-CN\">比较 Where is the station? 和 Do you know where the station is? 后一句把问题放进宾语从句，主语 the station 在 is 前。ask、know 等动词后可以用 whether 或 if 引出“是否”；紧跟介词时用 whether。</p><p lang=\"en\"><strong>Do you know where the bus stops?</strong></p><p lang=\"zh-CN\">间接疑问句表示该做什么时，有时可以简化为“疑问词 + 不定式”。比较 I don’t know which bus I should take 和 I don’t know which bus to take，两句都表示说话人不知道自己该坐哪班车。</p><p lang=\"en\"><strong>I don’t know which bus to take.</strong></p>",
+          "textZh": "比较 Where is the station? 和 Do you know where the station is? 后一句把问题放进宾语从句，主语 the station 在 is 前。ask、know 等动词后可以用 whether 或 if 引出“是否”；紧跟介词时用 whether。 Do you know where the bus stops? 间接疑问句表示该做什么时，有时可以简化为“疑问词 + 不定式”。比较 I don’t know which bus I should take 和 I don’t know which bus to take，两句都表示说话人不知道自己该坐哪班车。 I don’t know which bus to take."
         },
         {
           "id": "1010-3",
           "title": "Content clauses after nouns",
-          "html": "<p lang=\"en\">A clause after fact, idea or news can tell us what the fact, idea or news is. Compare “the news that she shared”: shared has a missing object, so that introduces a relative clause.</p><p lang=\"en\"><strong>The news that the bridge had reopened cheered us up.</strong></p>",
-          "text": "A clause after fact, idea or news can tell us what the fact, idea or news is. Compare “the news that she shared”: shared has a missing object, so that introduces a relative clause. The news that the bridge had reopened cheered us up.",
+          "html": "<p lang=\"en\">In the news that the bridge had reopened, the bridge had reopened is complete and tells us what the news was. In the news that she shared, the news is the object of shared. The relative clause tells us which news she shared.</p><p lang=\"en\"><strong>The news that the bridge had reopened cheered us up.</strong></p>",
+          "text": "In the news that the bridge had reopened, the bridge had reopened is complete and tells us what the news was. In the news that she shared, the news is the object of shared. The relative clause tells us which news she shared. The news that the bridge had reopened cheered us up.",
           "wide": false,
           "check": {
             "prompt": "In “The fact that the door was locked worried us”, what does the that-clause give?",
@@ -3986,17 +4009,19 @@
             ]
           },
           "titleZh": "同位语从句",
-          "htmlZh": "<p lang=\"zh-CN\">fact、idea、news 等后面的从句可以交代其内容。比较 the news that she shared：这里 shared 缺宾语，that 引出的是定语从句。</p><p lang=\"en\"><strong>The news that the bridge had reopened cheered us up.</strong></p>",
-          "textZh": "fact、idea、news 等后面的从句可以交代其内容。比较 the news that she shared：这里 shared 缺宾语，that 引出的是定语从句。 The news that the bridge had reopened cheered us up."
+          "htmlZh": "<p lang=\"zh-CN\">在 the news that the bridge had reopened 中，that 后面成分完整，整个从句说明消息的内容，是同位语从句。在 the news that she shared 中，这条消息是 shared 的宾语，从句修饰 news，是定语从句。</p><p lang=\"en\"><strong>The news that the bridge had reopened cheered us up.</strong></p>",
+          "textZh": "在 the news that the bridge had reopened 中，that 后面成分完整，整个从句说明消息的内容，是同位语从句。在 the news that she shared 中，这条消息是 shared 的宾语，从句修饰 news，是定语从句。 The news that the bridge had reopened cheered us up."
         }
       ],
       "faq": [],
       "relatedRules": [
         "/grammar/reported-speech-basics-22",
-        "/grammar/relative-clauses-who-which-that-where-25"
+        "/grammar/relative-clauses-who-which-that-where-25",
+        "/grammar/adverbial-clauses-1011"
       ],
       "relatedMaterials": [
-        "/learn/questions-in-english-auxiliary-verbs-word-order-and-common-mistakes"
+        "/learn/questions-in-english-auxiliary-verbs-word-order-and-common-mistakes",
+        "/learn/restrictive-vs-nonrestrictive-relative-clauses-essential-or-extra-information"
       ],
       "titleZh": "名词性从句",
       "descriptionZh": "判断从句在大句子中作主语、宾语、表语，还是补充说明名词的内容。"
@@ -4011,15 +4036,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "clauses",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1011-1",
           "title": "Time and condition",
-          "html": "<p lang=\"en\">When talking about the future, time and condition clauses beginning with when, as soon as or if often use the present simple. The main clause can use will.</p><p lang=\"en\"><strong>I’ll text you as soon as the plane lands.</strong></p>",
-          "text": "When talking about the future, time and condition clauses beginning with when, as soon as or if often use the present simple. The main clause can use will. I’ll text you as soon as the plane lands.",
+          "html": "<p lang=\"en\">When talking about the future, time and condition clauses beginning with when, as soon as or if often use the present simple. The main clause can use will.</p><p lang=\"en\"><strong>I’ll text you as soon as the plane lands.</strong></p><p lang=\"en\">Ask what the when-clause tells you. In the first bus example, it tells you when the call will happen, so use arrives. In the second, it gives the question on the speaker’s mind. This is an embedded question about a future arrival, so will arrive is possible.</p><p lang=\"en\"><strong>I’ll call you when the bus arrives.</strong></p><p lang=\"en\"><strong>I wonder when the bus will arrive.</strong></p>",
+          "text": "When talking about the future, time and condition clauses beginning with when, as soon as or if often use the present simple. The main clause can use will. I’ll text you as soon as the plane lands. Ask what the when-clause tells you. In the first bus example, it tells you when the call will happen, so use arrives. In the second, it gives the question on the speaker’s mind. This is an embedded question about a future arrival, so will arrive is possible. I’ll call you when the bus arrives. I wonder when the bus will arrive.",
           "wide": false,
           "check": {
             "prompt": "I’ll call you as soon as the train ___ tomorrow.",
@@ -4034,8 +4059,8 @@
             "explanationZh": "as soon as 引出将来的时间，从句用一般现在时 arrives。"
           },
           "titleZh": "时间与条件",
-          "htmlZh": "<p lang=\"zh-CN\">谈论将来时，when、as soon as、if 引导的时间或条件从句常用一般现在时，主句可用 will。</p><p lang=\"en\"><strong>I’ll text you as soon as the plane lands.</strong></p>",
-          "textZh": "谈论将来时，when、as soon as、if 引导的时间或条件从句常用一般现在时，主句可用 will。 I’ll text you as soon as the plane lands."
+          "htmlZh": "<p lang=\"zh-CN\">谈论将来时，when、as soon as、if 引导的时间或条件从句常用一般现在时，主句可用 will。</p><p lang=\"en\"><strong>I’ll text you as soon as the plane lands.</strong></p><p lang=\"zh-CN\">同样是 when，要看从句在回答什么。下面第一句说明“什么时候打电话”，是时间状语从句，用 arrives。第二句问的是“车什么时候会到”，整个从句作 wonder 的宾语，谈将来可以用 will arrive。</p><p lang=\"en\"><strong>I’ll call you when the bus arrives.</strong></p><p lang=\"en\"><strong>I wonder when the bus will arrive.</strong></p>",
+          "textZh": "谈论将来时，when、as soon as、if 引导的时间或条件从句常用一般现在时，主句可用 will。 I’ll text you as soon as the plane lands. 同样是 when，要看从句在回答什么。下面第一句说明“什么时候打电话”，是时间状语从句，用 arrives。第二句问的是“车什么时候会到”，整个从句作 wonder 的宾语，谈将来可以用 will arrive。 I’ll call you when the bus arrives. I wonder when the bus will arrive."
         },
         {
           "id": "1011-2",
@@ -4085,14 +4110,15 @@
       "faq": [],
       "relatedRules": [
         "/grammar/conditional-sentences-21",
-        "/grammar/coordinating-conjunctions-and-but-so-because-26"
+        "/grammar/coordinating-conjunctions-and-but-so-because-26",
+        "/grammar/noun-clauses-1010"
       ],
       "relatedMaterials": [
         "/learn/although-even-though-despite-and-in-spite-of-contrasting-ideas-correctly",
         "/learn/when-until-and-as-soon-as-using-the-present-tense-for-future-events"
       ],
       "titleZh": "状语从句",
-      "descriptionZh": "用从句表达时间、条件、原因、目的、结果或让步，根据句意选择连接词。"
+      "descriptionZh": "用从句表达时间、条件、原因、目的、结果或让步，根据句意选择连词。"
     },
     {
       "id": 1012,
@@ -4104,15 +4130,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "verbs"
+        "verbs",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1012-1",
           "title": "Infinitives of purpose",
-          "html": "<p lang=\"en\">Use to and the base form of a verb to express purpose. After modal verbs such as can and must, use the base form without to.</p><p lang=\"en\"><strong>I left early to catch the bus.</strong></p><p lang=\"en\"><strong>I can catch the next one.</strong></p>",
-          "text": "Use to and the base form of a verb to express purpose. After modal verbs such as can and must, use the base form without to. I left early to catch the bus. I can catch the next one.",
+          "html": "<p lang=\"en\">Use to and the base form of a verb to express purpose. After modal verbs such as can and must, use the base form without to.</p><p lang=\"en\"><strong>I left early to catch the bus.</strong></p><p lang=\"en\"><strong>I can catch the next one.</strong></p><p lang=\"en\">Check the role of to. In hope to leave, to introduces an infinitive and leave is the base form. In look forward to the trip, to is a preposition followed by a noun phrase. If you use a verb to express the activity after this preposition, choose its -ing form.</p><p lang=\"en\"><strong>We hope to leave early.</strong></p><p lang=\"en\"><strong>We look forward to leaving early.</strong></p>",
+          "text": "Use to and the base form of a verb to express purpose. After modal verbs such as can and must, use the base form without to. I left early to catch the bus. I can catch the next one. Check the role of to. In hope to leave, to introduces an infinitive and leave is the base form. In look forward to the trip, to is a preposition followed by a noun phrase. If you use a verb to express the activity after this preposition, choose its -ing form. We hope to leave early. We look forward to leaving early.",
           "wide": false,
           "check": {
             "prompt": "We set an alarm ___ the early train.",
@@ -4127,17 +4153,17 @@
             "explanationZh": "设闹钟的目的是赶车，用不定式 to catch。"
           },
           "titleZh": "不定式表目的",
-          "htmlZh": "<p lang=\"zh-CN\">to 加动词原形可表示目的；can、must 等情态动词后接动词原形。</p><p lang=\"en\"><strong>I left early to catch the bus.</strong></p><p lang=\"en\"><strong>I can catch the next one.</strong></p>",
-          "textZh": "to 加动词原形可表示目的；can、must 等情态动词后接动词原形。 I left early to catch the bus. I can catch the next one."
+          "htmlZh": "<p lang=\"zh-CN\">to 加动词原形可表示目的；can、must 等情态动词后接动词原形。</p><p lang=\"en\"><strong>I left early to catch the bus.</strong></p><p lang=\"en\"><strong>I can catch the next one.</strong></p><p lang=\"zh-CN\">还要看 to 在做什么。hope to leave 中的 to 引出不定式，后接动词原形。在 look forward to the trip 中，to 是介词，后面接名词短语。这里如果换成一个动作，就用动名词。</p><p lang=\"en\"><strong>We hope to leave early.</strong></p><p lang=\"en\"><strong>We look forward to leaving early.</strong></p>",
+          "textZh": "to 加动词原形可表示目的；can、must 等情态动词后接动词原形。 I left early to catch the bus. I can catch the next one. 还要看 to 在做什么。hope to leave 中的 to 引出不定式，后接动词原形。在 look forward to the trip 中，to 是介词，后面接名词短语。这里如果换成一个动作，就用动名词。 We hope to leave early. We look forward to leaving early."
         },
         {
           "id": "1012-2",
           "title": "Gerunds and infinitives after verbs",
-          "html": "<p lang=\"en\">Some verbs, such as enjoy, take an -ing form. A verb after a preposition usually takes the -ing form too. Some verbs change meaning depending on whether an infinitive or an -ing form follows them.</p><p lang=\"en\"><strong>She enjoys swimming.</strong></p><p lang=\"en\"><strong>She stopped swimming.</strong></p><p lang=\"en\"><strong>She stopped to rest.</strong></p>",
-          "text": "Some verbs, such as enjoy, take an -ing form. A verb after a preposition usually takes the -ing form too. Some verbs change meaning depending on whether an infinitive or an -ing form follows them. She enjoys swimming. She stopped swimming. She stopped to rest.",
+          "html": "<p lang=\"en\">Enjoy can take an -ing form as its object, as in enjoy swimming. In stop swimming, swimming is the activity that ends. In stop to rest, to rest gives the purpose of the pause. After a preposition, a verb usually takes the -ing form.</p><p lang=\"en\"><strong>She enjoys swimming.</strong></p><p lang=\"en\"><strong>She stopped swimming.</strong></p><p lang=\"en\"><strong>She stopped to rest.</strong></p>",
+          "text": "Enjoy can take an -ing form as its object, as in enjoy swimming. In stop swimming, swimming is the activity that ends. In stop to rest, to rest gives the purpose of the pause. After a preposition, a verb usually takes the -ing form. She enjoys swimming. She stopped swimming. She stopped to rest.",
           "wide": false,
           "check": {
-            "prompt": "After the long hike, we stopped ___ some water, then continued walking.",
+            "prompt": "Halfway through our hike, we stopped ___ some water before we carried on.",
             "options": [
               "to drink",
               "drank",
@@ -4145,18 +4171,18 @@
               "drink"
             ],
             "answer": 0,
-            "explanation": "They paused their hike in order to drink. Stop followed by a to-infinitive explains the purpose of the pause.",
-            "explanationZh": "停下正在做的事去喝水，stop to do 表示停下来的目的。"
+            "explanation": "To drink gives the reason we paused during the hike.",
+            "explanationZh": "喝水是途中停下来的目的，用 to drink。"
           },
-          "titleZh": "动名词与动词搭配",
-          "htmlZh": "<p lang=\"zh-CN\">enjoy 等动词后接 -ing 形式；介词后接动词时也通常用 -ing。某些动词接不定式或动名词会改变意思。</p><p lang=\"en\"><strong>She enjoys swimming.</strong></p><p lang=\"en\"><strong>She stopped swimming.</strong></p><p lang=\"en\"><strong>She stopped to rest.</strong></p>",
-          "textZh": "enjoy 等动词后接 -ing 形式；介词后接动词时也通常用 -ing。某些动词接不定式或动名词会改变意思。 She enjoys swimming. She stopped swimming. She stopped to rest."
+          "titleZh": "动词后接动名词或不定式",
+          "htmlZh": "<p lang=\"zh-CN\">enjoy 后可以接动名词作宾语，如 enjoy swimming。stop swimming 表示停止游泳，swimming 是停下的活动。stop to rest 表示停下原来做的事去休息，to rest 说明停下的目的。介词后要接动词时，通常用 -ing 形式。</p><p lang=\"en\"><strong>She enjoys swimming.</strong></p><p lang=\"en\"><strong>She stopped swimming.</strong></p><p lang=\"en\"><strong>She stopped to rest.</strong></p>",
+          "textZh": "enjoy 后可以接动名词作宾语，如 enjoy swimming。stop swimming 表示停止游泳，swimming 是停下的活动。stop to rest 表示停下原来做的事去休息，to rest 说明停下的目的。介词后要接动词时，通常用 -ing 形式。 She enjoys swimming. She stopped swimming. She stopped to rest."
         },
         {
           "id": "1012-3",
           "title": "Present and past participles",
-          "html": "<p lang=\"en\">A participle after a noun can describe an ongoing action or an action done to that noun. Ask whether the noun performs or receives the action.</p><p lang=\"en\"><strong>the dog chasing the ball</strong></p><p lang=\"en\"><strong>the window broken by the ball</strong></p>",
-          "text": "A participle after a noun can describe an ongoing action or an action done to that noun. Ask whether the noun performs or receives the action. the dog chasing the ball the window broken by the ball",
+          "html": "<p lang=\"en\">In Chasing the ball is fun, the whole -ing phrase names an activity and is the subject. In the dog chasing the ball, the same words describe the dog. You can expand them to the dog that is chasing the ball. The window broken by the ball can likewise become the window that was broken by the ball. Some past participles express a completed change, as in fallen leaves.</p><p lang=\"en\"><strong>the dog chasing the ball</strong></p><p lang=\"en\"><strong>the window broken by the ball</strong></p><p><a href=\"/grammar/participle-clauses-1015\">Continue to Participle clauses →</a></p>",
+          "text": "In Chasing the ball is fun, the whole -ing phrase names an activity and is the subject. In the dog chasing the ball, the same words describe the dog. You can expand them to the dog that is chasing the ball. The window broken by the ball can likewise become the window that was broken by the ball. Some past participles express a completed change, as in fallen leaves. the dog chasing the ball the window broken by the ball",
           "wide": false,
           "check": {
             "prompt": "The bicycles ___ by the volunteers are ready to ride again.",
@@ -4171,8 +4197,8 @@
             "explanationZh": "自行车是 repair 的承受者，过去分词 repaired 修饰 bicycles。"
           },
           "titleZh": "现在分词与过去分词",
-          "htmlZh": "<p lang=\"zh-CN\">修饰名词时，分词可表示正在进行的动作或受到的动作。注意判断被修饰名词与动作的关系。</p><p lang=\"en\"><strong>the dog chasing the ball</strong></p><p lang=\"en\"><strong>the window broken by the ball</strong></p>",
-          "textZh": "修饰名词时，分词可表示正在进行的动作或受到的动作。注意判断被修饰名词与动作的关系。 the dog chasing the ball the window broken by the ball"
+          "htmlZh": "<p lang=\"zh-CN\">在 Chasing the ball is fun 中，chasing the ball 指一项活动，整个动名词短语作主语。在 the dog chasing the ball 中，同样的词修饰 dog，是现在分词短语，可以展开为 the dog that is chasing the ball。下面的窗户是被球打破的，修饰它的过去分词短语可以展开为 that was broken by the ball。有些过去分词表示已完成的变化，如 fallen leaves（落叶）。</p><p lang=\"en\"><strong>the dog chasing the ball</strong></p><p lang=\"en\"><strong>the window broken by the ball</strong></p><p><a href=\"/grammar/participle-clauses-1015\">进阶学习：分词作状语 →</a></p>",
+          "textZh": "在 Chasing the ball is fun 中，chasing the ball 指一项活动，整个动名词短语作主语。在 the dog chasing the ball 中，同样的词修饰 dog，是现在分词短语，可以展开为 the dog that is chasing the ball。下面的窗户是被球打破的，修饰它的过去分词短语可以展开为 that was broken by the ball。有些过去分词表示已完成的变化，如 fallen leaves（落叶）。 the dog chasing the ball the window broken by the ball"
         }
       ],
       "faq": [],
@@ -4196,15 +4222,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "sentence-structure"
+        "sentence-structure",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1013-1",
           "title": "It-clefts",
-          "html": "<p lang=\"en\">Place the highlighted information between It was and that. When you highlight a person, you can also use who. When you highlight a time expression, the usual connector is still that.</p><p lang=\"en\"><strong>It was on Tuesday that the letter arrived.</strong></p>",
-          "text": "Place the highlighted information between It was and that. When you highlight a person, you can also use who. When you highlight a time expression, the usual connector is still that. It was on Tuesday that the letter arrived.",
+          "html": "<p lang=\"en\">Use It is or It was before the part you want to highlight, then use that to introduce the rest of the clause. Choose is or was to fit the context. For a person, who is also possible. A whole time or place phrase can be in focus.</p><p lang=\"en\"><strong>It is Mia who keeps the keys.</strong></p><p lang=\"en\"><strong>It was on Tuesday that the letter arrived.</strong></p><p lang=\"en\">Try putting the focused phrase back into an ordinary sentence. It was on Tuesday that the letter arrived becomes The letter arrived on Tuesday. This shows that on Tuesday gives the time of arrived. In It is likely that the letter will arrive, it is an anticipatory subject and the that-clause states what is likely.</p>",
+          "text": "Use It is or It was before the part you want to highlight, then use that to introduce the rest of the clause. Choose is or was to fit the context. For a person, who is also possible. A whole time or place phrase can be in focus. It is Mia who keeps the keys. It was on Tuesday that the letter arrived. Try putting the focused phrase back into an ordinary sentence. It was on Tuesday that the letter arrived becomes The letter arrived on Tuesday. This shows that on Tuesday gives the time of arrived. In It is likely that the letter will arrive, it is an anticipatory subject and the that-clause states what is likely.",
           "wide": false,
           "check": {
             "prompt": "It was at the library ___ I found the missing notes.",
@@ -4216,17 +4242,17 @@
             ],
             "answer": 0,
             "explanation": "At the library is the complete place phrase in focus. That introduces the rest of the it-cleft.",
-            "explanationZh": "at the library 已经完整，it-cleft 用 that 引出其余信息。"
+            "explanationZh": "强调的是整个地点短语 at the library，后面用 that 接出 I found the missing notes。"
           },
-          "titleZh": "强调人、物或时间",
-          "htmlZh": "<p lang=\"zh-CN\">把强调部分放在 It was 和 that 之间。强调人时也可用 who。时间状语被强调时，连接成分通常仍用 that。</p><p lang=\"en\"><strong>It was on Tuesday that the letter arrived.</strong></p>",
-          "textZh": "把强调部分放在 It was 和 that 之间。强调人时也可用 who。时间状语被强调时，连接成分通常仍用 that。 It was on Tuesday that the letter arrived."
+          "titleZh": "强调人、事、时间或地点",
+          "htmlZh": "<p lang=\"zh-CN\">用 It is 或 It was 引出要强调的部分，再用 that 接上句子的其余部分。根据语境选择 is 或 was。强调人时也可以用 who。强调时间或地点时，可以把整个介词短语放在中间。</p><p lang=\"en\"><strong>It is Mia who keeps the keys.</strong></p><p lang=\"en\"><strong>It was on Tuesday that the letter arrived.</strong></p><p lang=\"zh-CN\">可以把强调的部分放回普通句子检验。It was on Tuesday that the letter arrived 可还原为 The letter arrived on Tuesday，on Tuesday 是 arrived 的时间状语。在 It is likely that the letter will arrive 中，it 是形式主语，后面的 that 从句才是真正的主语，整句判断信是否可能会到。</p>",
+          "textZh": "用 It is 或 It was 引出要强调的部分，再用 that 接上句子的其余部分。根据语境选择 is 或 was。强调人时也可以用 who。强调时间或地点时，可以把整个介词短语放在中间。 It is Mia who keeps the keys. It was on Tuesday that the letter arrived. 可以把强调的部分放回普通句子检验。It was on Tuesday that the letter arrived 可还原为 The letter arrived on Tuesday，on Tuesday 是 arrived 的时间状语。在 It is likely that the letter will arrive 中，it 是形式主语，后面的 that 从句才是真正的主语，整句判断信是否可能会到。"
         },
         {
           "id": "1013-2",
           "title": "What-clefts",
-          "html": "<p lang=\"en\">Use a what-clause to introduce familiar information. Put the part you want to emphasise after be.</p><p lang=\"en\"><strong>What I need is a quiet room.</strong></p>",
-          "text": "Use a what-clause to introduce familiar information. Put the part you want to emphasise after be. What I need is a quiet room.",
+          "html": "<p lang=\"en\">Use a what-clause to introduce familiar information. Put the part you want to emphasise after be.</p><p lang=\"en\"><strong>What I need is a quiet room.</strong></p><p lang=\"en\">You can also highlight an action. In the example below, the what-clause sets up the question of what Mia did. Cancel the booking supplies the answer. The same event in ordinary word order is Mia cancelled the booking.</p><p lang=\"en\"><strong>What Mia did was cancel the booking.</strong></p>",
+          "text": "Use a what-clause to introduce familiar information. Put the part you want to emphasise after be. What I need is a quiet room. You can also highlight an action. In the example below, the what-clause sets up the question of what Mia did. Cancel the booking supplies the answer. The same event in ordinary word order is Mia cancelled the booking. What Mia did was cancel the booking.",
           "wide": false,
           "check": {
             "prompt": "In “What surprised me was the price”, which part supplies the focus?",
@@ -4241,9 +4267,9 @@
             "explanationZh": "what 从句铺垫“令我意外的事”，be 后的 the price 给出具体答案。",
             "promptZh": "在“What surprised me was the price”中，哪一部分是说话人强调的重点？"
           },
-          "titleZh": "强调需要或行为",
-          "htmlZh": "<p lang=\"zh-CN\">what 从句概括已知信息，be 后面给出需要强调的焦点。</p><p lang=\"en\"><strong>What I need is a quiet room.</strong></p>",
-          "textZh": "what 从句概括已知信息，be 后面给出需要强调的焦点。 What I need is a quiet room."
+          "titleZh": "用 what 从句突出重点",
+          "htmlZh": "<p lang=\"zh-CN\">what 从句概括已知信息，be 后面给出需要强调的焦点。</p><p lang=\"en\"><strong>What I need is a quiet room.</strong></p><p lang=\"zh-CN\">也可以强调动作。下面的 what 从句先提出“Mia 做了什么”，be 后的 cancel the booking 点出具体动作。还原成普通语序就是 Mia cancelled the booking。</p><p lang=\"en\"><strong>What Mia did was cancel the booking.</strong></p>",
+          "textZh": "what 从句概括已知信息，be 后面给出需要强调的焦点。 What I need is a quiet room. 也可以强调动作。下面的 what 从句先提出“Mia 做了什么”，be 后的 cancel the booking 点出具体动作。还原成普通语序就是 Mia cancelled the booking。 What Mia did was cancel the booking."
         }
       ],
       "faq": [],
@@ -4265,8 +4291,8 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "tenses"
+        "tenses",
+        "grammar-notebook"
       ],
       "sections": [
         {
@@ -4336,15 +4362,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "verbs"
+        "verbs",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1015-1",
           "title": "Shared subjects",
-          "html": "<p lang=\"en\">An opening participle clause normally shares its subject with the main clause. When you rewrite a sentence, check who performs the action in the opening clause.</p><p lang=\"en\"><strong>Walking home, Mina noticed the new sign.</strong></p>",
-          "text": "An opening participle clause normally shares its subject with the main clause. When you rewrite a sentence, check who performs the action in the opening clause. Walking home, Mina noticed the new sign.",
+          "html": "<p lang=\"en\">When an opening participle clause has no stated subject, its understood subject is normally the subject of the main clause. For an active participle, ask who does the action. For a passive participle, ask who or what receives it.</p><p lang=\"en\"><strong>Walking home, Mina noticed the new sign.</strong></p><p lang=\"en\">In Walking home, my phone rang, the grammar makes my phone the walker. To express what happened, either give the walking clause its own subject or make the walker the subject of the main clause.</p><p lang=\"en\"><strong>While I was walking home, my phone rang.</strong></p><p lang=\"en\"><strong>Walking home, I heard my phone ring.</strong></p>",
+          "text": "When an opening participle clause has no stated subject, its understood subject is normally the subject of the main clause. For an active participle, ask who does the action. For a passive participle, ask who or what receives it. Walking home, Mina noticed the new sign. In Walking home, my phone rang, the grammar makes my phone the walker. To express what happened, either give the walking clause its own subject or make the walker the subject of the main clause. While I was walking home, my phone rang. Walking home, I heard my phone ring.",
           "wide": false,
           "check": {
             "prompt": "Which sentence clearly says that Ada was walking?",
@@ -4360,14 +4386,14 @@
             "promptZh": "哪个句子清楚地表达了“步行的人是 Ada”？"
           },
           "titleZh": "分词结构与主句的共同主语",
-          "htmlZh": "<p lang=\"zh-CN\">句首的分词结构通常与主句共享逻辑主语。改写时先问清是谁做了这个动作。</p><p lang=\"en\"><strong>Walking home, Mina noticed the new sign.</strong></p>",
-          "textZh": "句首的分词结构通常与主句共享逻辑主语。改写时先问清是谁做了这个动作。 Walking home, Mina noticed the new sign."
+          "htmlZh": "<p lang=\"zh-CN\">句首分词结构没有明说主语时，其逻辑主语通常就是主句的主语。用主动形式时，问“谁在做这个动作”。用表示被动的过去分词时，问“谁或什么承受了动作”。</p><p lang=\"en\"><strong>Walking home, Mina noticed the new sign.</strong></p><p lang=\"zh-CN\">如果写成 Walking home, my phone rang，按句子结构就成了手机在走路。可以把时间从句的主语 I 写出来，也可以让走路的人 I 作主句的主语。</p><p lang=\"en\"><strong>While I was walking home, my phone rang.</strong></p><p lang=\"en\"><strong>Walking home, I heard my phone ring.</strong></p>",
+          "textZh": "句首分词结构没有明说主语时，其逻辑主语通常就是主句的主语。用主动形式时，问“谁在做这个动作”。用表示被动的过去分词时，问“谁或什么承受了动作”。 Walking home, Mina noticed the new sign. 如果写成 Walking home, my phone rang，按句子结构就成了手机在走路。可以把时间从句的主语 I 写出来，也可以让走路的人 I 作主句的主语。 While I was walking home, my phone rang. Walking home, I heard my phone ring."
         },
         {
           "id": "1015-2",
           "title": "One action before another",
-          "html": "<p lang=\"en\">Having followed by a past participle shows explicitly that one action finished before the main action. Use having been followed by a past participle for the corresponding passive meaning.</p><p lang=\"en\"><strong>Having checked the address twice, Ben posted the parcel.</strong></p>",
-          "text": "Having followed by a past participle shows explicitly that one action finished before the main action. Use having been followed by a past participle for the corresponding passive meaning. Having checked the address twice, Ben posted the parcel.",
+          "html": "<p lang=\"en\">Having followed by a past participle shows explicitly that one action finished before the main action. Use having been followed by a past participle for the corresponding passive meaning.</p><p lang=\"en\"><strong>Having checked the address twice, Ben posted the parcel.</strong></p><p lang=\"en\">A perfect passive participle clause uses having been and a past participle. In the example, the bicycles received the repair before they became ready to ride.</p><p lang=\"en\"><strong>Having been repaired, the bicycles were ready to ride again.</strong></p>",
+          "text": "Having followed by a past participle shows explicitly that one action finished before the main action. Use having been followed by a past participle for the corresponding passive meaning. Having checked the address twice, Ben posted the parcel. A perfect passive participle clause uses having been and a past participle. In the example, the bicycles received the repair before they became ready to ride. Having been repaired, the bicycles were ready to ride again.",
           "wide": false,
           "check": {
             "prompt": "The inspection was already complete. ___ the brakes, the mechanic signed the form.",
@@ -4378,12 +4404,12 @@
               "Having inspected"
             ],
             "answer": 3,
-            "explanation": "The mechanic finished inspecting the brakes before signing the form. Having inspected expresses this earlier action in the active voice.",
-            "explanationZh": "先完成检查，再签字；主动完成式为 Having inspected。"
+            "explanation": "The mechanic did the inspecting before signing the form. Having inspected is an active perfect participle.",
+            "explanationZh": "先检查刹车，再签表。Having inspected 是现在分词的完成形式，表示主句主语 the mechanic 已经完成了检查。"
           },
           "titleZh": "分词结构表示动作先后",
-          "htmlZh": "<p lang=\"zh-CN\">having 加过去分词可明确表明一个动作先于主句动作完成；having been 加过去分词可用于相应的被动意义。</p><p lang=\"en\"><strong>Having checked the address twice, Ben posted the parcel.</strong></p>",
-          "textZh": "having 加过去分词可明确表明一个动作先于主句动作完成；having been 加过去分词可用于相应的被动意义。 Having checked the address twice, Ben posted the parcel."
+          "htmlZh": "<p lang=\"zh-CN\">having 加过去分词可明确表明一个动作先于主句动作完成；having been 加过去分词可用于相应的被动意义。</p><p lang=\"en\"><strong>Having checked the address twice, Ben posted the parcel.</strong></p><p lang=\"zh-CN\">完成形式表示被动时，用 having been 加过去分词。下面的 bicycles 是 repair 的承受者，先修好了，后来才能骑。</p><p lang=\"en\"><strong>Having been repaired, the bicycles were ready to ride again.</strong></p>",
+          "textZh": "having 加过去分词可明确表明一个动作先于主句动作完成；having been 加过去分词可用于相应的被动意义。 Having checked the address twice, Ben posted the parcel. 完成形式表示被动时，用 having been 加过去分词。下面的 bicycles 是 repair 的承受者，先修好了，后来才能骑。 Having been repaired, the bicycles were ready to ride again."
         }
       ],
       "faq": [],
@@ -4405,15 +4431,15 @@
       "source": "English Grammar.docx",
       "aiTrainingOnly": true,
       "hubSlugs": [
-        "grammar-notebook",
-        "conditionals"
+        "clauses",
+        "grammar-notebook"
       ],
       "sections": [
         {
           "id": "1016-1",
           "title": "Wishes about the present",
-          "html": "<p lang=\"en\">Use a past form after wish to imagine a present situation that is different from reality. The past form refers to an imagined present here.</p><p lang=\"en\"><strong>I wish I lived closer to work.</strong></p>",
-          "text": "Use a past form after wish to imagine a present situation that is different from reality. The past form refers to an imagined present here. I wish I lived closer to work.",
+          "html": "<p lang=\"en\">The clause after wish gives the content of the wish. A simple past form can describe a present situation you wish were different. In the example, lived refers to the present.</p><p lang=\"en\"><strong>I wish I lived closer to work.</strong></p>",
+          "text": "The clause after wish gives the content of the wish. A simple past form can describe a present situation you wish were different. In the example, lived refers to the present. I wish I lived closer to work.",
           "wide": false,
           "check": {
             "prompt": "I don't have a car. I wish I ___ one now.",
@@ -4428,14 +4454,14 @@
             "explanationZh": "说话人现在没有车，愿望与当前事实相反，用 had。"
           },
           "titleZh": "与现在事实相反的愿望",
-          "htmlZh": "<p lang=\"zh-CN\">wish 后可用过去式表达与当前事实有距离的愿望。这里的过去式指向现在的设想。</p><p lang=\"en\"><strong>I wish I lived closer to work.</strong></p>",
-          "textZh": "wish 后可用过去式表达与当前事实有距离的愿望。这里的过去式指向现在的设想。 I wish I lived closer to work."
+          "htmlZh": "<p lang=\"zh-CN\">wish 后的宾语从句表达愿望的内容。如果设想的情况与现在的事实不同，从句可以用一般过去时。在下面的例句里，lived 指向现在。</p><p lang=\"en\"><strong>I wish I lived closer to work.</strong></p>",
+          "textZh": "wish 后的宾语从句表达愿望的内容。如果设想的情况与现在的事实不同，从句可以用一般过去时。在下面的例句里，lived 指向现在。 I wish I lived closer to work."
         },
         {
           "id": "1016-2",
           "title": "Regrets about the past",
-          "html": "<p lang=\"en\">Use wish with the past perfect to express regret about something that happened or did not happen. The past perfect takes had and a past participle.</p><p lang=\"en\"><strong>We missed the show. I wish we had left earlier.</strong></p>",
-          "text": "Use wish with the past perfect to express regret about something that happened or did not happen. The past perfect takes had and a past participle. We missed the show. I wish we had left earlier.",
+          "html": "<p lang=\"en\">Use the past perfect (had followed by a past participle) in the clause after wish to express regret about the past. In I wish we had left earlier, the speaker now regrets the late start.</p><p lang=\"en\"><strong>We missed the show. I wish we had left earlier.</strong></p>",
+          "text": "Use the past perfect (had followed by a past participle) in the clause after wish to express regret about the past. In I wish we had left earlier, the speaker now regrets the late start. We missed the show. I wish we had left earlier.",
           "wide": false,
           "check": {
             "prompt": "I forgot her birthday yesterday. I wish I ___ it.",
@@ -4450,8 +4476,8 @@
             "explanationZh": "生日已经过去，had remembered 表达对已发生事情的遗憾。"
           },
           "titleZh": "对过去的遗憾",
-          "htmlZh": "<p lang=\"zh-CN\">谈到已经发生或错过的事，用 wish 加过去完成时。had 后接过去分词。</p><p lang=\"en\"><strong>We missed the show. I wish we had left earlier.</strong></p>",
-          "textZh": "谈到已经发生或错过的事，用 wish 加过去完成时。had 后接过去分词。 We missed the show. I wish we had left earlier."
+          "htmlZh": "<p lang=\"zh-CN\">对过去表示遗憾时，wish 后的宾语从句用过去完成时（had 加过去分词）。I wish we had left earlier 表示现在回想起来，希望当时能早些出发。</p><p lang=\"en\"><strong>We missed the show. I wish we had left earlier.</strong></p>",
+          "textZh": "对过去表示遗憾时，wish 后的宾语从句用过去完成时（had 加过去分词）。I wish we had left earlier 表示现在回想起来，希望当时能早些出发。 We missed the show. I wish we had left earlier."
         }
       ],
       "faq": [],
@@ -4467,6 +4493,41 @@
   ],
   "hubs": [
     {
+      "slug": "sentence-structure",
+      "title": "Sentence structure",
+      "description": "Explore word order, sentence patterns, agreement, emphasis and passive constructions.",
+      "ruleSlugs": [
+        "advanced-passive-structures-it-is-said-that-he-is-thought-to-30",
+        "english-word-order-34",
+        "formal-subjunctive-it-is-essential-that-he-be-31",
+        "passive-voice-simple-tenses-23",
+        "reported-speech-basics-22",
+        "there-is-there-are-33",
+        "sentence-patterns-1001",
+        "questions-and-commands-1002",
+        "subject-verb-agreement-1007",
+        "clefts-and-emphasis-1013"
+      ],
+      "titleZh": "句子结构",
+      "descriptionZh": "学习英语语序、基本句型、主谓一致、强调与被动结构。",
+      "kind": "topic"
+    },
+    {
+      "slug": "nouns-and-determiners",
+      "title": "Nouns, pronouns and determiners",
+      "titleZh": "名词、代词与限定词",
+      "description": "Work with nouns and pronouns, and use articles, numbers and quantifiers to specify what you mean.",
+      "descriptionZh": "学习名词与代词的形式，以及冠词、数词和数量限定词的用法。",
+      "kind": "topic",
+      "ruleSlugs": [
+        "articles-aanthe-1",
+        "quantifiers-some-any-much-many-a-lot-of-few-little-20",
+        "numbers-and-measures-1003",
+        "nouns-and-possession-1004",
+        "pronoun-forms-1005"
+      ]
+    },
+    {
       "slug": "verbs",
       "title": "Verbs and verb forms",
       "description": "Learn English be, going to, about to and used to with examples and practice.",
@@ -4480,18 +4541,8 @@
         "participle-clauses-1015"
       ],
       "titleZh": "动词与动词形式",
-      "descriptionZh": "通过例句和练习掌握 be 动词，以及 be going to、be about to 和 used to 等结构。"
-    },
-    {
-      "slug": "modals",
-      "title": "Modal verbs",
-      "description": "Learn must, should, have to and may, then compare past modal forms with examples.",
-      "ruleSlugs": [
-        "modal-verbs-must-should-have-to-may-19",
-        "modal-verbs-in-the-past-could-have-should-have-might-have-24"
-      ],
-      "titleZh": "情态动词",
-      "descriptionZh": "学习 must、should、have to 和 may 的用法，并比较情态动词表达过去含义的形式。"
+      "descriptionZh": "通过例句和练习掌握 be 动词，以及 be going to、be about to 和 used to 等结构。",
+      "kind": "topic"
     },
     {
       "slug": "tenses",
@@ -4515,24 +4566,59 @@
         "future-in-the-past-1014"
       ],
       "titleZh": "英语时态",
-      "descriptionZh": "通过例句比较现在、过去和将来各类时态的构成与用法。"
+      "descriptionZh": "通过例句比较现在、过去和将来各类时态的构成与用法。",
+      "kind": "topic"
+    },
+    {
+      "slug": "modals",
+      "title": "Modal verbs",
+      "description": "Learn must, should, have to and may, then compare past modal forms with examples.",
+      "ruleSlugs": [
+        "modal-verbs-must-should-have-to-may-19",
+        "modal-verbs-in-the-past-could-have-should-have-might-have-24"
+      ],
+      "titleZh": "情态动词",
+      "descriptionZh": "学习 must、should、have to 和 may 的用法，并比较情态动词表达过去含义的形式。",
+      "kind": "topic"
     },
     {
       "slug": "describing",
-      "title": "Describing people and things",
-      "description": "Learn articles, quantifiers, comparisons and adverbs of frequency with examples.",
+      "title": "Adjectives and adverbs",
+      "description": "Describe qualities, compare things and say how often something happens.",
       "ruleSlugs": [
         "adverbs-of-frequency-18",
-        "articles-aanthe-1",
         "comparative-and-superlative-adjectives-17",
-        "quantifiers-some-any-much-many-a-lot-of-few-little-20",
-        "numbers-and-measures-1003",
-        "nouns-and-possession-1004",
-        "pronoun-forms-1005",
         "adjective-and-adverb-choices-1008"
       ],
-      "titleZh": "描述人和事物",
-      "descriptionZh": "学习如何使用冠词、数量限定词、比较结构和频率副词描述人和事物。"
+      "titleZh": "形容词与副词",
+      "descriptionZh": "学习如何描述特征、比较程度和表达动作频率。",
+      "kind": "topic"
+    },
+    {
+      "slug": "prepositions",
+      "title": "Prepositions and prepositional phrases",
+      "titleZh": "介词与介词短语",
+      "description": "Choose prepositions to express time, place and movement.",
+      "descriptionZh": "用介词和介词短语表达时间、位置和移动方向。",
+      "kind": "topic",
+      "ruleSlugs": [
+        "time-and-place-prepositions-1006"
+      ]
+    },
+    {
+      "slug": "clauses",
+      "title": "Clauses and complex sentences",
+      "titleZh": "从句与复合句",
+      "description": "Connect clauses and practise relative, noun and adverbial clauses.",
+      "descriptionZh": "学习如何连接分句，以及如何使用定语从句、名词性从句和状语从句。",
+      "kind": "topic",
+      "ruleSlugs": [
+        "coordinating-conjunctions-and-but-so-because-26",
+        "relative-clauses-who-which-that-where-25",
+        "noun-clauses-1010",
+        "adverbial-clauses-1011",
+        "wishes-and-unreal-time-1016"
+      ]
     },
     {
       "slug": "conditionals",
@@ -4541,35 +4627,11 @@
       "ruleSlugs": [
         "conditional-sentences-21",
         "conditional-sentences-3-mixed-conditionals-27",
-        "inversion-conditional-emphatic-28",
-        "wishes-and-unreal-time-1016"
+        "inversion-conditional-emphatic-28"
       ],
       "titleZh": "条件句",
-      "descriptionZh": "比较各类条件句的构成与含义，学习混合条件句和条件倒装。"
-    },
-    {
-      "slug": "sentence-structure",
-      "title": "Sentence structure",
-      "description": "Study English word order, clauses, conjunctions, reported speech and passive structures.",
-      "ruleSlugs": [
-        "advanced-passive-structures-it-is-said-that-he-is-thought-to-30",
-        "coordinating-conjunctions-and-but-so-because-26",
-        "english-word-order-34",
-        "formal-subjunctive-it-is-essential-that-he-be-31",
-        "passive-voice-simple-tenses-23",
-        "relative-clauses-who-which-that-where-25",
-        "reported-speech-basics-22",
-        "there-is-there-are-33",
-        "sentence-patterns-1001",
-        "questions-and-commands-1002",
-        "time-and-place-prepositions-1006",
-        "subject-verb-agreement-1007",
-        "noun-clauses-1010",
-        "adverbial-clauses-1011",
-        "clefts-and-emphasis-1013"
-      ],
-      "titleZh": "句子结构",
-      "descriptionZh": "学习英语语序、从句、连词、间接引语和被动结构。"
+      "descriptionZh": "比较各类条件句的构成与含义，学习混合条件句和条件倒装。",
+      "kind": "topic"
     },
     {
       "slug": "grammar-notebook",
@@ -4594,7 +4656,8 @@
         "wishes-and-unreal-time-1016"
       ],
       "titleZh": "语法笔记",
-      "descriptionZh": "按知识点阅读 16 个语法专题，结合例句做随堂自测，也可以选择章节进行专项训练。"
+      "descriptionZh": "按知识点阅读 16 个语法专题，结合例句做随堂自测，也可以选择章节进行专项训练。",
+      "kind": "collection"
     }
   ],
   "materials": [
@@ -4677,7 +4740,8 @@
       "image": "/content/f89499eb972e4ca4.webp",
       "html": "\n                <p>Some verbs can have two objects. One object is a person, and the other object is a thing. English has two common ways to put these objects in a sentence. The word order changes, but the basic meaning is often the same.</p>\n<h2>Two objects after a verb</h2>\n<p>An object is a person or thing that receives the action of a verb. In a sentence with two objects, one object is usually a person and the other is usually a thing.</p>\n<p>The person object often comes first. Then the thing object comes after it. This pattern is subject + verb + person + thing. The subject is the person or thing that does the action.</p>\n<p>This pattern is common with give, send, and show. Use it when you want to say who receives something.</p>\n<p>examples?</p>\n<ul>\n<li>Anna gave me a pen.</li>\n<li>Please send your sister the photo.</li>\n<li>Tom showed his friend the new game.</li>\n</ul>\n<h2>The pattern with to</h2>\n<p>You can also put the thing first and the person second. Use to before the person. The pattern is subject + verb + thing + to + person.</p>\n<p>This form is common with give, send, and show. It is useful when you want to talk about the thing first. The meaning is usually the same as in the pattern with the person first.</p>\n<p>A noun is a name for a person, place, or thing. A noun can come after to, as in a person’s name or a word for a person.</p>\n<p>examples?</p>\n<ul>\n<li>Give the book to me, please.</li>\n<li>Maria sent the letter to her father.</li>\n<li>The teacher showed the picture to the class.</li>\n</ul>\n<h2>Object pronouns</h2>\n<p>An object pronoun is a short word for a person who receives an action. Common object pronouns are me, you, him, her, us, and them.</p>\n<p>After a verb such as give, send, or show, an object pronoun can come before the thing. In the other pattern, put the object pronoun after to.</p>\n<p>Do not use subject pronouns such as I, he, or she in these object positions. Use me, him, or her instead. For example, the correct form is give me, not give I.</p>\n<p>examples?</p>\n<ul>\n<li>Can you give me the keys?</li>\n<li>Please show her the way to the station.</li>\n<li>I sent them the address.</li>\n</ul>\n<h2>Using buy and for</h2>\n<p>Buy can also have two objects. You can put the person first and the thing second. You can also put the thing first and use for before the person.</p>\n<p>Use for because the thing is bought for someone. With give, send, and show, use to when the thing comes first.</p>\n<p>The person can be a noun or an object pronoun in both patterns. This lets you say who will get the thing or who the thing is for.</p>\n<p>examples?</p>\n<ul>\n<li>Dad bought me a new bag.</li>\n<li>She bought a sandwich for him.</li>\n<li>We bought our children some warm coats.</li>\n</ul>\n<h2>Key takeaway</h2><p>Remember the two main patterns: person + thing, or thing + to + person. With buy, use for when the thing comes first. Put object pronouns such as me, him, her, us, and them in the object position, not subject pronouns.</p>\n            ",
       "relatedRules": [
-        "/grammar/english-word-order-34"
+        "/grammar/english-word-order-34",
+        "/grammar/sentence-patterns-1001"
       ]
     },
     {
@@ -4860,7 +4924,8 @@
       "image": "/content/92c1824452a0d773.webp",
       "html": "\n                <p>Each, every, all, and whole talk about people or things in a group. They do not have the same meaning, and they do not use the same noun form. This guide explains the differences so you can choose the correct word in everyday English.</p>\n<h2>Each and every: one person or thing at a time</h2>\n<p>Each means one person or thing in a group, considered separately. Use each before a singular countable noun. A countable noun is a noun that we can count, such as student, book, or apple.</p>\n<p>Every also comes before a singular countable noun. It talks about all the members of a group, but it presents them together as a repeated idea or a complete group. Each often focuses more on the individual members.</p>\n<p>After each and every, use a singular noun and usually a singular verb. A verb is an action or state word. Do not use a plural noun directly after each or every.</p>\n<ul>\n<li>Each student received a card.</li>\n<li>Every student passed the test.</li>\n<li>Each room has a large window.</li>\n<li>Every bus stops near the station.</li>\n</ul>\n<h2>All: the complete group or quantity</h2>\n<p>All means the complete number or amount. It usually talks about people or things together, not one by one. With a plural countable noun, use all the, all these, or all my, for example when the group is known.</p>\n<p>All can also come before an uncountable noun. An uncountable noun is something that we do not usually count separately, such as water, money, or time. We can say all the water or all my money.</p>\n<p>With a plural subject, all normally takes a plural verb. With an uncountable subject, it takes a singular verb. The word the is often used when the listener knows which group or quantity we mean.</p>\n<ul>\n<li>All the students passed the exam.</li>\n<li>All my friends live nearby.</li>\n<li>All the water is cold.</li>\n<li>The children ate all the cake.</li>\n</ul>\n<h2>Whole: one complete unit</h2>\n<p>Whole means complete or entire. It usually comes before a singular countable noun with a word such as the, my, or this. Use it when you see a group or thing as one complete unit.</p>\n<p>The usual pattern is the whole plus a singular noun. Whole is not normally followed directly by a plural noun. For a plural group, all is usually the better choice.</p>\n<p>Whole can show that something continued for the complete time or that someone used or experienced the complete thing. The meaning is often similar to all the, but the grammar is different.</p>\n<ul>\n<li>The whole class passed the exam.</li>\n<li>I read the whole book in one day.</li>\n<li>She stayed at home the whole morning.</li>\n<li>We watched the whole film.</li>\n</ul>\n<h2>Quick contrasts and common mistakes</h2>\n<p>Choose each when you want to focus on members separately. Choose every when you mean all members in a general or repeated way. Choose all when you mean the complete group or amount together. Choose the whole when you mean one complete unit.</p>\n<p>Each and every take a singular countable noun, but all takes a plural countable noun or an uncountable noun. Whole normally takes a singular countable noun, usually after the, my, this, or another determiner. A determiner is a small word that comes before a noun and helps show which person, thing, or amount we mean.</p>\n<p>A common mistake is using each students or every people. Use each student and every person instead. Another common mistake is using whole students when you mean the complete group. Use all the students or the whole group.</p>\n<p>The verb must also match the noun that follows these words. Singular nouns usually take singular verbs, while plural nouns usually take plural verbs. In a sentence with all, check whether the noun is plural or uncountable before choosing the verb.</p>\n<ul>\n<li>Each student received a card, but all the students shared the same box of chocolates.</li>\n<li>Every student passed, and the whole class celebrated after the lesson.</li>\n<li>All the players are ready for the match.</li>\n<li>The whole team is waiting outside.</li>\n<li>Each person has a ticket.</li>\n<li>All people need clean water.</li>\n</ul>\n<h2>Key takeaway</h2><p>Remember the main patterns: each plus a singular noun focuses on members separately; every plus a singular noun describes all members as a group or repeated idea; all plus a plural or uncountable noun means the complete group or amount; and the whole plus a singular noun means one complete unit. Check both the noun form and the verb after you choose the word.</p>\n            ",
       "relatedRules": [
-        "/grammar/quantifiers-some-any-much-many-a-lot-of-few-little-20"
+        "/grammar/quantifiers-some-any-much-many-a-lot-of-few-little-20",
+        "/grammar/subject-verb-agreement-1007"
       ]
     },
     {
@@ -5066,7 +5131,8 @@
       "image": "/content/93801e7e55fad5ec.webp",
       "html": "\n                <p>A relative clause is a part of a sentence that gives information about a noun, such as a person, place, product, or policy. The information may be essential for identifying the noun, or it may simply add an extra detail. This difference affects punctuation and word choice. Compare “The employees who work remotely receive a travel allowance” with “The employees, who work remotely, receive a travel allowance.” The first sentence identifies which employees receive the allowance; the second presents remote work as extra information about all the employees.</p>\n<h2>Restrictive relative clauses identify the exact noun</h2>\n<p>A restrictive relative clause gives essential information. It tells the reader which person, place, product, or group you mean, so it is not separated by commas. You can often use who for people, which or that for things, and where for places. In everyday English, that is common in restrictive clauses, although who and which are also possible.</p>\n<p>The first sentence means that only the employees who work remotely receive the allowance. The second means that all the employees work remotely and all receive the allowance. Removing the clause from the first sentence leaves the reader unsure which employees are meant.</p>\n<ul>\n<li>The manager who approved the budget is speaking at the meeting.</li>\n<li>We chose the restaurant that serves vegetarian lunches.</li>\n<li>The neighborhood where my sister lives has excellent public transport.</li>\n</ul>\n<h2>Nonrestrictive relative clauses add extra information</h2>\n<p>A nonrestrictive relative clause adds information that is not needed to identify the noun. Use commas before and after the clause because the information is an interruption or aside. For people, use who; for things, use which. A nonrestrictive clause normally cannot use that.</p>\n<p>The noun must already be clear without the clause. In “Our new laptop, which has a brighter screen, is on sale,” the phrase our new laptop identifies the product, and the brighter screen is just an additional detail. If you remove the clause, the main message remains complete.</p>\n<ul>\n<li>Maya, who leads the design team, will present the new logo.</li>\n<li>The city library, which opened in 1925, is closed on Mondays.</li>\n<li>Our updated return policy, which applies to online orders, starts next month.</li>\n</ul>\n<h2>Why commas and that matter</h2>\n<p>Commas can change the meaning, not just the appearance, of a sentence. Without commas, the clause selects a smaller group or identifies one item. With commas, the clause describes the whole group or the already identified item.</p>\n<p>That normally introduces a restrictive clause, not a nonrestrictive one. Therefore, write “The phone that I ordered arrived today,” when the clause identifies which phone. For extra information, use which with commas: “My phone, which I ordered last week, arrived today.” In careful writing, avoid “My phone, that I ordered last week, arrived today.”</p>\n<p>When the meaning is clear from context, speakers sometimes leave out a relative word in a restrictive clause when it is the object of the clause: “The product I bought is reliable.” This omission is not normally possible when the relative word is the subject: “The product that works best is popular,” not “The product works best is popular.”</p>\n<ul>\n<li>The customers who joined the loyalty program received a discount.</li>\n<li>The customers, who joined the loyalty program last month, received a discount.</li>\n<li>The company policy that covers damaged packages is easy to find.</li>\n<li>The company policy, which covers damaged packages, is easy to find.</li>\n</ul>\n<h2>Key takeaway</h2><p>First decide whether the relative clause is necessary to identify the noun. If it is essential, do not use commas, and that is usually possible for people or things. If it is extra information, set it off with commas and normally use who for people or which for things. Reading the sentence without the clause is a useful test: if the noun is still clear, the clause may be nonrestrictive; if the meaning becomes unclear or changes, it is probably restrictive.</p>\n            ",
       "relatedRules": [
-        "/grammar/relative-clauses-who-which-that-where-25"
+        "/grammar/relative-clauses-who-which-that-where-25",
+        "/grammar/noun-clauses-1010"
       ]
     },
     {
