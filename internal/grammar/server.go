@@ -45,6 +45,10 @@ func LoadGenerator(config Config) (*Generator, error) {
 	if err = json.Unmarshal(bankRaw, &g.Bank); err != nil {
 		return nil, err
 	}
+	g.ScenarioCards, err = loadScenarioCards(config.DataRoot)
+	if err != nil {
+		return nil, err
+	}
 	return g, nil
 }
 func NewServer(config Config, store *Store, generator *Generator) *Server {
@@ -105,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 	_ = router.SetTrustedProxies(nil)
 	router.Use(ginRequestLogging(), GinRecoveryJSON(), s.cors())
 	router.StaticFS("/content", gin.Dir(filepath.Join(s.Config.DataRoot, "public", "content"), false))
+	s.mountOperations(router)
 	router.NoRoute(func(c *gin.Context) { WriteError(c.Writer, &APIError{Status: 404, Message: "Endpoint not found."}) })
 	router.NoMethod(func(c *gin.Context) { WriteError(c.Writer, &APIError{Status: 405, Message: "Method not allowed."}) })
 	router.GET("/healthz", wrapHTTP(func(w http.ResponseWriter, r *http.Request) {
@@ -118,8 +123,12 @@ func (s *Server) Handler() http.Handler {
 	}))
 	for _, prefix := range []string{"/api", "/api/v1"} {
 		api := router.Group(prefix)
+		s.mountBilling(api)
 		api.GET("/auth", gin.WrapH(s.Auth))
 		api.POST("/auth", gin.WrapH(s.Auth))
+		api.GET("/scenario-categories", func(c *gin.Context) {
+			WriteJSON(c.Writer, 200, gin.H{"categories": scenarioCategories(s.Generator.ScenarioCards)})
+		})
 		api.GET("/providers", wrapHTTP(func(w http.ResponseWriter, r *http.Request) {
 			WriteJSON(w, 200, map[string]any{"deepseek": s.Config.DeepSeekKey != "", "openai": s.Config.OpenAIKey != "", "storage": "postgresql", "bank": true})
 		}))
@@ -149,7 +158,11 @@ func (s *Server) cors() gin.HandlerFunc {
 		w, r := c.Writer, c.Request
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			allowed := false
+			scheme := "http"
+			if r.TLS != nil {
+				scheme = "https"
+			}
+			allowed := origin == scheme+"://"+r.Host
 			for _, candidate := range s.Config.AllowedOrigins {
 				if candidate == origin {
 					allowed = true
@@ -325,12 +338,20 @@ func normalizeInput(input *TrainingInput, content *Content) error {
 	return nil
 }
 func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
-	var input TrainingInput
-	if err := DecodeJSON(w, r, &input); err != nil {
+	var request struct {
+		TrainingInput
+		QuoteID string `json:"quoteId"`
+	}
+	if err := DecodeJSON(w, r, &request); err != nil {
 		WriteError(w, err)
 		return
 	}
+	input := request.TrainingInput
 	if err := normalizeInput(&input, s.Content); err != nil {
+		WriteError(w, err)
+		return
+	}
+	if err := validateScenarioCategories(&input, s.Generator.ScenarioCards); err != nil {
 		WriteError(w, err)
 		return
 	}
@@ -361,23 +382,37 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	questions, err := s.Generator.GenerateInitial(r.Context(), input)
+	if err = s.Generator.prepareScenarioCards(&input); err != nil {
+		WriteError(w, err)
+		return
+	}
+	if input.Provider != "bank" {
+		s.createTrialTraining(w, r, input, identity, request.QuoteID)
+		return
+	}
+	session, err := s.generateTraining(r.Context(), input, identity, NewID())
 	if err != nil {
 		WriteError(w, err)
 		return
+	}
+	WriteJSON(w, 201, PublicSession(session))
+}
+func (s *Server) generateTraining(ctx context.Context, input TrainingInput, identity Identity, id string) (*Session, error) {
+	questions, err := s.Generator.GenerateInitial(ctx, input)
+	if err != nil {
+		return nil, err
 	}
 	status := "complete"
 	var plan *GenerationPlan
 	if len(questions) < input.Count {
 		status = "pending"
-		plan = &GenerationPlan{Input: input, Allocation: input.Allocation}
+		plan = &GenerationPlan{Input: input, Allocation: input.Allocation, ScenarioCards: input.scenarioCards}
 	}
-	session := &Session{ID: NewID(), Owner: identity.Owner, RuleIDs: input.RuleIDs, SectionIDs: input.SectionIDs, Scene: input.Scene, Scenes: input.Scenes, CustomScene: input.CustomScene, Provider: input.Provider, Questions: questions, Attempts: []Attempt{}, CreatedAt: time.Now().UTC(), QuestionCount: input.Count, GenerationPlan: plan, GenerationStatus: status}
-	if err = s.Store.SaveSession(r.Context(), session); err != nil {
-		WriteError(w, err)
-		return
+	session := &Session{ID: id, Owner: identity.Owner, RuleIDs: input.RuleIDs, SectionIDs: input.SectionIDs, Scene: input.Scene, Scenes: input.Scenes, CustomScene: input.CustomScene, Provider: input.Provider, Questions: questions, Attempts: []Attempt{}, CreatedAt: time.Now().UTC(), QuestionCount: input.Count, GenerationPlan: plan, GenerationStatus: status}
+	if err = s.Store.SaveSession(ctx, session); err != nil {
+		return nil, err
 	}
-	WriteJSON(w, 201, PublicSession(session))
+	return s.Store.GetSession(ctx, id, session.Owner)
 }
 func validID(id string) bool {
 	if len(id) != 36 {

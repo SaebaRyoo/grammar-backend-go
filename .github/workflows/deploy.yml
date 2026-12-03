@@ -1,0 +1,93 @@
+name: Backend CI and deployment
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Test and build backend image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: grammar_ci
+          POSTGRES_PASSWORD: grammar_ci
+          POSTGRES_DB: grammar_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U grammar_ci -d grammar_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://grammar_ci:grammar_ci@127.0.0.1:5432/grammar_ci?sslmode=disable
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet Go code
+        run: go vet ./...
+      - name: Run unit and PostgreSQL integration tests
+        run: go test -race -count=1 -timeout 180s ./...
+      - name: Build Go API image
+        run: docker build --tag grammar-backend:ci .
+
+  deploy:
+    name: Deploy backend to production
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/deploy/apps/grammar-backend' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Sync release and deploy
+        uses: easingthemes/ssh-deploy@v5.1.0
+        with:
+          REMOTE_HOST: ${{ secrets.SERVER_HOST }}
+          REMOTE_USER: ${{ secrets.SERVER_USERNAME }}
+          REMOTE_PORT: ${{ vars.SERVER_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
+          SOURCE: "./"
+          TARGET: ${{ env.DEPLOY_PATH }}
+          ARGS: "-az --delete"
+          EXCLUDE: ".git/,.github/,.env,.env.*,bin/,*.log,.DS_Store"
+          SCRIPT_BEFORE_REQUIRED: "true"
+          SCRIPT_BEFORE: |
+            set -eu
+            mkdir -p '${{ env.DEPLOY_PATH }}'
+          SCRIPT_AFTER_REQUIRED: "true"
+          SCRIPT_AFTER: |
+            set -eu
+            cd '${{ env.DEPLOY_PATH }}'
+            test -f .env
+            docker network inspect grammar-production >/dev/null 2>&1 ||
+              docker network create grammar-production ||
+              docker network inspect grammar-production >/dev/null
+            docker compose -f compose.production.yaml build api
+            docker compose -f compose.production.yaml run --rm --no-deps migrate
+            docker compose -f compose.production.yaml up -d --no-build --wait --wait-timeout 120 api cleanup

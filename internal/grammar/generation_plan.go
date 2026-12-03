@@ -118,6 +118,7 @@ func planExerciseBatches(input TrainingInput) ([]TrainingInput, error) {
 		slice := schedule[offset:min(total, offset+5)]
 		batch := input
 		batch.Count = len(slice)
+		batch.ruleOrder = slice
 		batch.RuleIDs = []int{}
 		batch.Allocation = []RuleAllocation{}
 		counts := map[int]int{}

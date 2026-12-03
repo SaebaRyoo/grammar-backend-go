@@ -1,6 +1,6 @@
 # Grammar Backend
 
-独立的 Go 后端，支持网页、小程序与移动端共用 API。运行不依赖 Next.js 或 Node.js。
+独立的 Go 后端，支持网页、小程序与移动端共用 API，包含 `/api/v1/admin` 管理业务接口。构建与运行使用 Go，管理页面由相邻的 Next.js 项目 `../grammar` 提供。
 
 ## 技术栈
 
@@ -8,7 +8,7 @@
 - GORM + PostgreSQL：数据访问和事务，复杂聚合、行锁保留显式 PostgreSQL SQL。
 - Viper：配置文件和环境变量，环境变量优先。
 - Zerolog：JSON 结构化日志；不记录密码、token、请求正文或题目内容。
-- Cobra：`serve`、`migrate`、`cleanup`、`worker`、`healthcheck` 命令。
+- Cobra：`serve`、`migrate`、`cleanup`、`worker`、`healthcheck`、`admin-access`、`credits-access` 命令。
 
 ## 本地运行
 
@@ -34,6 +34,48 @@ go run ./cmd/grammar --config .env serve
 
 `migrate` 幂等，并同步内容种子。题目默认7天过期；删除正文后成绩和规则正确率仍保留。答题有所有者校验、顺序校验、事务锁及幂等处理。
 
+## 运营管理台
+
+管理 UI 位于相邻 Next.js 项目 `../grammar`：`app/admin` 提供原生管理布局与页面路由，`components/admin`、`lib/admin` 保存组件与请求逻辑，与学习端共用一次构建和同一个前端镜像。本项目提供 `/api/v1/admin` 接口、管理会话鉴权及授权 CLI。
+
+在本项目目录执行以下命令，将示例邮箱替换为已在学习端注册的运营账号。
+
+```sh
+go run ./cmd/grammar --config .env migrate
+go run ./cmd/grammar --config .env admin-access grant operator@example.com
+go run ./cmd/grammar --config .env serve
+```
+
+再按[网页项目说明](../grammar/README.md#本地启动)启动 Next.js，打开 `http://localhost:3001/admin` 并使用该账号登录。管理页面请求同源 `/api/v1/admin/...`，由 Next.js 通用 API gateway 转发到 Go。Go 的 `/admin` 不再提供页面。
+
+撤权使用 `admin-access revoke operator@example.com`，之后的管理请求会立即重新校验权限。Docker 部署可以运行 `docker compose exec api /app/grammar admin-access grant operator@example.com`。无限积分授权继续使用 `credits-access grant operator@example.com`，撤销使用 `credits-access revoke operator@example.com`。管理页面调整复用已有数据库、账号、授权和学习记录，无需搬迁或重置数据。
+
+### 运营功能与统计口径
+
+- **概览**支持近 7、14、30 个北京时间自然日。活跃学习者是发生过任一运营事件的去重身份。多天的活跃人数按整个区间去重。训练完成率为本期创建且截至查询时已完成的训练数除以本期创建数。环比截止到上一周期的相同本地时刻，分母为零时显示横线。
+- **事件明细**支持按类型过滤和游标翻页。浏览与推荐点击从新版学习网页上线后开始采集。注册、创建训练、训练答题、完成训练和随堂自测直接来自已提交的业务记录，包括数据库已有的历史。重复提交同一答案只产生一条对应的答题记录。
+- **课程管理**提供全部语法课程的浏览、推荐点击、答题统计和首页推荐开关。最近加入的推荐排在前面，学习首页与规则页在打开或重新获得焦点时获取推荐列表。
+- **学员管理**支持按姓名、邮箱搜索和筛选待跟进名单。训练次数与答题次数为累计值。跟进标记供管理员协作使用。
+
+### 运营接口
+
+管理端使用独立的 HttpOnly 会话 Cookie，仅发送至 `/api/v1/admin`。学员与管理员可以在同一浏览器分别登录、退出。访客练习只在学习端登录或注册时归入学员账号。升级后管理员首次进入后台需重新登录。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| POST | `/api/v1/analytics/events` | 采集 `page_view` 或 `featured_click`，成功或重复提交返回 204 |
+| GET | `/api/v1/featured-rules` | 学习端读取已排序的 `ruleIds` |
+| POST | `/api/v1/admin/auth` | `action: "login"` 携带邮箱和密码，成功返回 `{user}`；`action: "logout"` 退出后台 |
+| GET | `/api/v1/admin/me` | 读取当前管理员 |
+| GET | `/api/v1/admin/overview?days=7` | 当前周期、对比周期、逐日趋势、事件构成和课程排行 |
+| GET | `/api/v1/admin/events?days=7&type=page_view` | 事件明细，下一页用 `cursor` 参数传回 `nextCursor` |
+| GET | `/api/v1/admin/courses?days=7` | 课程推荐状态与时段内统计 |
+| POST | `/api/v1/admin/courses/:id/featured` | 设置推荐，提交 `{"featured":true}` 或 `{"featured":false}` |
+| GET | `/api/v1/admin/learners?q=&page=1` | 搜索并分页读取学员，可加 `followup=true` |
+| POST | `/api/v1/admin/learners/:id/followup` | 设置跟进状态，提交 `{"followup":true}` 或 `{"followup":false}` |
+
+网页事件提交 `{ "id": "<UUID>", "type": "page_view", "page": "lesson", "ruleSlug": "present-simple-2" }`。身份由服务端从现有会话确定，事件按服务器接收时间入库。同一身份每分钟最多接收 120 个新网页事件，重试沿用事件 UUID。采集字段仅包含预定义页面类别和可选的公开课程标识。网页尊重浏览器的 Do Not Track 设置。游客登录时已采集的访问与练习一起归入账户。
+
 ## API
 
 推荐新客户端使用 `/api/v1`；网页已有 `/api` 路径兼容。
@@ -44,6 +86,7 @@ go run ./cmd/grammar --config .env serve
 | GET | `/healthz` | PostgreSQL 与服务就绪检查 |
 | GET/POST | `/api/v1/auth` | 当前身份；login/register/logout |
 | GET | `/api/v1/providers` | 可用出题服务 |
+| GET | `/api/v1/scenario-categories` | AI 场景分类、所属主题及中英文示例 |
 | POST | `/api/v1/training` | 创建训练 |
 | GET | `/api/v1/training/:id` | 读取本人有效训练 |
 | POST | `/api/v1/training/:id/refill` | 接近缓冲区末尾时补充下一批题目 |
@@ -85,6 +128,7 @@ Authorization: Bearer <token>
   "ruleIds": [2, 5],
   "sectionIds": [],
   "scenes": ["work", "life"],
+  "scenarioCategories": ["shopping", "transport"],
   "provider": "deepseek",
   "count": 10,
   "timeZone": "Asia/Shanghai"
@@ -92,6 +136,8 @@ Authorization: Bearer <token>
 ```
 
 `scenes` 支持多选 `work`、`life`、`gaming`、`history`、`custom`；题量至少覆盖每个所选语法点和场景。选中 `custom` 时增加 `customScene`（3–300字），并使用 DeepSeek 或 OpenAI。自定义场景可以与内置场景组合。本地题库只支持内置场景。
+
+AI 练习从 `data/scenario-cards.json` 取材。每张卡给出人物关系、地点、交际目的、障碍、语体和适配语法。课程和所选章节决定实际考点与难度。可选的 `scenarioCategories` 使用分类接口返回的 ID。上例将生活题限定在购物和交通，职场题仍从职场主题取材。省略分类时，由系统在各主题中搭配。首次出题时会为整次训练选好卡片，后续补题和重试沿用这份安排。
 
 整套题目按所选场景轮换分配，后续批次从已生成题数继续，避免每批重新从第一个场景开始。每题围绕分配到的一个场景出题。训练详情与历史记录均返回 `scenes`。旧客户端仍可提交单值 `scene`，响应中的 `scene` 为首个场景。新增 `004-multi-scenes.sql` 迁移保存数组并补齐旧记录，部署前执行 `migrate`。
 
@@ -117,14 +163,18 @@ test -f .env || cp .env.example .env
 docker compose up -d --build
 ```
 
-独立 Compose 提供 `migrate`、`api`、`cleanup`，默认 API 仅映射到宿主机 `127.0.0.1:8080`；由 Nginx/Caddy 提供公开 HTTPS。数据库在 Docker 宿主机时可用 host.docker.internal（已配置 host-gateway），数据库须允许容器网络连接。镜像不包含 `.env`。
+独立 Compose 提供 `migrate`、`api`、`cleanup`，默认 API 仅映射到宿主机 `127.0.0.1:8080`；由 Nginx/Caddy 提供公开 HTTPS。数据库在 Docker 宿主机时可用 host.docker.internal（已配置 host-gateway），数据库须允许容器网络连接。Dockerfile 的构建与运行阶段只处理 Go 项目，镜像包含 Go 二进制及其数据资源；配置从服务器 `.env` 注入。
 
-也可在相邻网页项目中使用联合 Compose，一起启动 web/API/清理服务。此项目可以单独构建和部署。
+也可在相邻网页项目中使用本地联合 Compose，一起编排 web/API/清理服务。网页项目自己的镜像提供学习端与管理 UI；本项目可以独立构建和部署。
 
 ```sh
 docker compose logs -f api cleanup
 docker compose run --rm --no-deps api cleanup --dry-run
 ```
+
+## GitHub Actions 自动部署
+
+`.github/workflows/deploy.yml` 在 PR 中运行隔离 PostgreSQL 集成测试和 Go Docker 构建，推送 `main` 后检查成功才使用 `easingthemes/ssh-deploy@v5.1.0` 同步源码，在服务器构建镜像、执行迁移并启动学习与管理 API、清理任务。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、三个 GitHub Secrets 和部署路径配置见[自动部署说明](docs/deployment.md)。
 
 ## 验证
 
@@ -139,6 +189,23 @@ TEST_DATABASE_URL=postgresql://... go test -race ./...
 
 
 ## 增量生成与答题
+
+009 迁移增加AI出题的积分试算。管理台增加「计费试算」「模型价目表」「积分流水」。初始五档积分是示例价格，供应商费率留空，实际收款为0。模型成本按每次请求的有效费率版本和返回用量计算，包括失败重试；缺少费率或用量时标为待核对，按币种分别汇总。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| POST | `/api/v1/billing/quotes` | 用训练参数获取整套试算，或传 `sessionId` 获取剩余题目的试算 |
+| GET | `/api/v1/billing/account` | 当前学员或访客的试算汇总 |
+| GET | `/api/v1/billing/ledger?page=1` | 当前身份的试算流水 |
+| POST | `/api/v1/training/:id/billing/cancel` | 暂停后续生成，释放剩余预留 |
+| GET | `/api/v1/admin/billing/overview?days=30` | 试算与模型成本统计 |
+| GET / POST | `/api/v1/admin/billing/prices` | 读取或发布模型价目版本 |
+| GET | `/api/v1/admin/billing/ledger?q=&page=1` | 按姓名、邮箱或训练编号检索流水 |
+| GET | `/api/v1/admin/billing/usage?days=30&provider=&page=1` | 调用用量、校验结果、交付状态和费率版本 |
+
+报价有效期15分钟，创建训练时传 `quoteId` 锁定积分价并对重复请求防重。预留有效期24小时，每批保存与交付记账在同一事务内完成。后续生成失败后，未确认报价就尝试补题会返回 `BILLING_CONFIRMATION_REQUIRED`；重新获取报价并在补题请求中带上新的 `quoteId` 即可继续。提前确认报价会恢复预留，实际出题仍在剩余可答题不超过两题时触发。学习端与管理端使用各自独立的登录会话。旧客户端首次创建训练未传报价时，服务端自动创建试算报价。
+
+008 迁移为 `training_questions` 新增可空的 `structure` JSONB 字段。新生成的 AI 题目在作答前就返回结构标注，首次保存与后续批次追加使用相同字段。填空题的 `structure.sentence` 是按顺序排列的 `{text, role, kind?}` 片段，文本拼接必须与含 `___` 的原题完全一致；整句选择题的 `structure.options` 按原顺序包含四组片段。后端校验原文、空白完整性和术语枚举，公开接口只输出这些定型字段。前端根据术语显示中英文教学说明。已有题目可以没有该字段，结构标注的教学准确性需要持续抽查。
 
 AI 训练会先保存整套题目的固定计划（语法点配额和目标题数），但首次只生成最多5题，成功后立即返回201进入答题。显式选择本地题库时仍即时准备全部题目。
 

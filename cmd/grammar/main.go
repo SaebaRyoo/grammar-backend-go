@@ -147,7 +147,23 @@ func newRoot() *cobra.Command {
 		}
 		return nil
 	}}
-	root.AddCommand(serve, migrate, cleanup, worker, health)
+	access := &cobra.Command{Use: "admin-access <grant|revoke> <email>", Short: "Grant or revoke dashboard access for an existing account", Args: cobra.ExactArgs(2), RunE: func(cmd *cobra.Command, args []string) error {
+		if args[0] != "grant" && args[0] != "revoke" {
+			return fmt.Errorf("choose grant or revoke")
+		}
+		return withStore(func(ctx context.Context, _ grammar.Config, s *grammar.Store) error {
+			return s.SetAdminAccess(ctx, args[1], args[0] == "grant")
+		})(cmd, args)
+	}}
+	credits := &cobra.Command{Use: "credits-access <grant|revoke> <email>", Short: "Grant or revoke unlimited credits for an existing account", Args: cobra.ExactArgs(2), RunE: func(cmd *cobra.Command, args []string) error {
+		if args[0] != "grant" && args[0] != "revoke" {
+			return fmt.Errorf("choose grant or revoke")
+		}
+		return withStore(func(ctx context.Context, _ grammar.Config, s *grammar.Store) error {
+			return s.SetUnlimitedCredits(ctx, args[1], args[0] == "grant")
+		})(cmd, args)
+	}}
+	root.AddCommand(serve, migrate, cleanup, worker, health, access, credits)
 	return root
 }
 func configurePool(db *sql.DB) {

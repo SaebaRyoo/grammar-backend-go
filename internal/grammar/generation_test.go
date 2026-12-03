@@ -39,6 +39,11 @@ func generationFixtureQuestions(start, end int) []wireQuestion {
 }
 func writeAI(t *testing.T, w http.ResponseWriter, questions []wireQuestion) {
 	t.Helper()
+	for index := range questions {
+		if questions[index].Structure == nil {
+			questions[index].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[index].Sentence, Role: "other", Kind: "main_clause"}}}
+		}
+	}
 	b, err := json.Marshal(map[string]any{"questions": questions})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +69,7 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 					MaxTokens int `json:"max_tokens"`
 				}
 				json.NewDecoder(r.Body).Decode(&body)
-				if body.MaxTokens != 5700 {
+				if body.MaxTokens != 8700 {
 					t.Errorf("tokens %d", body.MaxTokens)
 				}
 				if !strings.Contains(body.Messages[0].Content, "30%") {

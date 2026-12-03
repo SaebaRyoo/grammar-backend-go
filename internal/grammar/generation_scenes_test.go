@@ -131,3 +131,75 @@ func TestBankRotatesSelectedScenariosAndRejectsCustomFallback(t *testing.T) {
 		t.Fatal("custom scene silently fell back to built-in bank")
 	}
 }
+
+func TestCardPlanUsesSelectedCategoriesAndExhaustsPoolBeforeRepeating(t *testing.T) {
+	g := &Generator{Content: generationFixtureContent(), ScenarioCards: []ScenarioCard{
+		{ID: "return", Category: "shopping", Scene: "life", Grammar: []string{"present simple"}},
+		{ID: "receipt", Category: "shopping", Scene: "life", Grammar: []string{"modal verbs"}},
+		{ID: "ladle", Category: "home", Scene: "life", Grammar: []string{"present simple"}},
+		{ID: "shared", Category: "work", Scene: "work", Grammar: []string{"present simple"}},
+		{ID: "bill", Category: "work", Scene: "work", Grammar: []string{"modal verbs"}},
+	}}
+	input := generationFixtureInput()
+	input.Count, input.Scenes, input.ScenarioCategories = 12, []string{"life", "custom", "work"}, []string{"shopping"}
+	input.CustomScene = "A choir rehearsing after its conductor has lost the score"
+	if err := g.prepareScenarioCards(&input); err != nil {
+		t.Fatal(err)
+	}
+	last := map[string]string{}
+	for index, card := range input.scenarioCards {
+		scene := input.Scenes[index%3]
+		if scene == "custom" {
+			if card != nil {
+				t.Fatal("built-in card assigned to a custom scene")
+			}
+			continue
+		}
+		if card == nil || card.Scene != scene || (scene == "life" && card.Category != "shopping") || card.ID == last[scene] {
+			t.Fatalf("unexpected card at question %d: %+v", index, card)
+		}
+		last[scene] = card.ID
+	}
+	// Restore the exact card snapshot from storage with a different live catalog.
+	raw, err := json.Marshal(GenerationPlan{Input: input, ScenarioCards: input.scenarioCards})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved GenerationPlan
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	g.ScenarioCards = nil
+	saved.Input.scenarioCards = saved.ScenarioCards
+	batches, err := planExerciseBatches(saved.Input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []int{5, 10} {
+		_, plan, err := scenarioPromptData(batches[offset/5], offset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, slot := range plan {
+			if !reflect.DeepEqual(slot.Card, input.scenarioCards[offset+i]) || slot.RuleID != 2 {
+				t.Fatalf("saved card or grammar assignment changed at question %d", offset+i)
+			}
+		}
+	}
+}
+
+func TestSceneCardsRecognizeCurriculumGrammarNames(t *testing.T) {
+	conditional := ScenarioCard{Grammar: []string{"first conditional"}}
+	if grammarMatch(&conditional, lessonScenarioTerms(Rule{Title: "Conditional sentences"}, nil)) == 0 {
+		t.Fatal("first conditional should match the conditional sentences lesson")
+	}
+	nounClauses := Rule{Title: "Noun clauses", Sections: []Section{
+		{ID: "1010-1", Title: "Subject clauses and subject complements"},
+		{ID: "1010-2", Title: "Embedded questions"},
+	}}
+	question := ScenarioCard{Grammar: []string{"indirect questions"}}
+	if grammarMatch(&question, lessonScenarioTerms(nounClauses, []string{"1010-2"})) == 0 ||
+		grammarMatch(&question, lessonScenarioTerms(nounClauses, []string{"1010-1"})) != 0 {
+		t.Fatal("indirect questions should match the selected embedded questions section only")
+	}
+}

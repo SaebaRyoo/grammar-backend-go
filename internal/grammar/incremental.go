@@ -16,7 +16,9 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		GeneratedCount *int `json:"generatedCount"`
+		GeneratedCount *int   `json:"generatedCount"`
+		QuoteID        string `json:"quoteId"`
+		Resume         bool   `json:"resume"`
 	}
 	if err := DecodeJSON(w, r, &input); err != nil {
 		WriteError(w, err)
@@ -72,7 +74,7 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 				remaining++
 			}
 		}
-		if remaining > 2 {
+		if remaining > 2 && input.QuoteID == "" && !input.Resume {
 			return nil
 		}
 		if session.GenerationPlan == nil {
@@ -80,6 +82,18 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 		}
 		plan := session.GenerationPlan.Input
 		plan.Allocation = session.GenerationPlan.Allocation
+		plan.scenarioCards = session.GenerationPlan.ScenarioCards
+		quote, err := s.prepareRefillBilling(ctx, identity, session, input.QuoteID)
+		if err != nil {
+			return err
+		}
+		if remaining > 2 {
+			return nil
+		}
+		ctx, err = s.billingContext(ctx, quote)
+		if err != nil {
+			return err
+		}
 		if err := s.Store.SetGenerationState(ctx, id, identity.Owner, "generating", ""); err != nil {
 			return err
 		}
@@ -95,6 +109,7 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 			save, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = s.Store.SetGenerationState(save, id, identity.Owner, state, message)
+			_ = s.Store.releaseBillingRun(save, quote.ID, "generation_failed")
 		}()
 		questions, err := s.Generator.GenerateNext(ctx, plan, session.Questions)
 		if err != nil {

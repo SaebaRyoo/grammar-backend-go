@@ -124,7 +124,7 @@ func TestLessonCheckAndAccountStreak(t *testing.T) {
 	if err := store.DB.QueryRow("SELECT COUNT(*) FROM lesson_check_attempts WHERE owner_key = $1", owner).Scan(&count); err != nil || count != 1 {
 		t.Fatal("retry created another attempt", count, err)
 	}
-	user, bearer, _, err := server.Auth.authenticate(context.Background(), "register", NewID()+"@example.test", "test-password", "Test", guest)
+	user, bearer, _, err := server.Auth.authenticate(context.Background(), learnerSession, "register", NewID()+"@example.test", "test-password", "Test", guest)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,6 +21,21 @@ import (
 const authLifetime = 30 * 24 * time.Hour
 const guestLifetime = 365 * 24 * time.Hour
 
+type sessionScope struct {
+	cookieName string
+	cookiePath string
+	keyPrefix  string
+}
+
+var learnerSession = sessionScope{cookieName: "grammar_auth", cookiePath: "/"}
+var adminSession = sessionScope{cookieName: "grammar_admin_auth", cookiePath: "/api/v1/admin", keyPrefix: "admin:"}
+
+// Learner keys keep their existing format. Admin tokens have a separate
+// namespace for issuance, lookup and revocation, including Bearer requests.
+func (scope sessionScope) tokenKey(token string) string {
+	return scope.keyPrefix + tokenHash(token)
+}
+
 type loginAttempt struct {
 	Count int
 	Reset time.Time
@@ -54,7 +69,7 @@ func validOpaqueToken(token string) bool {
 	return err == nil
 }
 
-func authRequestToken(r *http.Request) (string, bool) {
+func (scope sessionScope) requestToken(r *http.Request) (string, bool) {
 	if authorization := r.Header.Get("Authorization"); authorization != "" {
 		fields := strings.Fields(authorization)
 		if len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
@@ -62,7 +77,7 @@ func authRequestToken(r *http.Request) (string, bool) {
 		}
 		return "", true
 	}
-	if cookie, err := r.Cookie("grammar_auth"); err == nil {
+	if cookie, err := r.Cookie(scope.cookieName); err == nil {
 		return cookie.Value, false
 	}
 	return "", false
@@ -78,26 +93,40 @@ func guestRequestToken(r *http.Request) string {
 	return ""
 }
 
-func (a *Auth) setCookie(w http.ResponseWriter, name, value string, expires time.Time, lifetime time.Duration) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, Secure: a.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: int(lifetime.Seconds()), Expires: expires})
+func (a *Auth) setCookie(w http.ResponseWriter, name, value, path string, expires time.Time, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, HttpOnly: true, Secure: a.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: maxAge, Expires: expires})
+}
+
+func (a *Auth) currentUser(r *http.Request, scope sessionScope) (*User, error) {
+	token, bearer := scope.requestToken(r)
+	if validOpaqueToken(token) {
+		var user User
+		err := a.Store.orm().QueryRowContext(r.Context(), `
+			SELECT u.id,u.email,u.name,m.user_id IS NOT NULL FROM auth_sessions s
+			JOIN app_users u ON u.id=s.user_id LEFT JOIN admin_members m ON m.user_id=u.id
+			WHERE s.token_hash=$1 AND s.expires_at>now()`, scope.tokenKey(token)).Scan(&user.ID, &user.Email, &user.Name, &user.IsAdmin)
+		if err == nil {
+			return &user, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	if bearer {
+		return nil, &APIError{Status: http.StatusUnauthorized, Message: "Your access token has expired or is invalid. Please log in again."}
+	}
+	return nil, nil
 }
 
 // Identity retains the Node cookie/token format and also accepts opaque Bearer
 // tokens and a guest header, allowing native clients to use the same API.
 func (a *Auth) Identity(w http.ResponseWriter, r *http.Request) (Identity, error) {
-	token, bearer := authRequestToken(r)
-	if validOpaqueToken(token) {
-		var user User
-		err := a.Store.orm().QueryRowContext(r.Context(), `SELECT u.id,u.email,u.name FROM auth_sessions s JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, tokenHash(token)).Scan(&user.ID, &user.Email, &user.Name)
-		if err == nil {
-			return Identity{Owner: "user:" + user.ID, User: &user}, nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return Identity{}, err
-		}
+	user, err := a.currentUser(r, learnerSession)
+	if err != nil {
+		return Identity{}, err
 	}
-	if bearer {
-		return Identity{}, &APIError{Status: http.StatusUnauthorized, Message: "Your access token has expired or is invalid. Please log in again."}
+	if user != nil {
+		return Identity{Owner: "user:" + user.ID, User: user}, nil
 	}
 	guest := guestRequestToken(r)
 	if guest != "" && !validOpaqueToken(guest) && r.Header.Get("X-Guest-Token") != "" {
@@ -109,7 +138,7 @@ func (a *Auth) Identity(w http.ResponseWriter, r *http.Request) (Identity, error
 		if err != nil {
 			return Identity{}, err
 		}
-		a.setCookie(w, "grammar_guest", guest, time.Now().Add(guestLifetime), guestLifetime)
+		a.setCookie(w, "grammar_guest", guest, "/", time.Now().Add(guestLifetime), int(guestLifetime.Seconds()))
 	}
 	w.Header().Set("X-Guest-Token", guest)
 	return Identity{Owner: "guest:" + tokenHash(guest)}, nil
@@ -203,6 +232,10 @@ func (a *Auth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, &APIError{Status: http.StatusMethodNotAllowed, Message: "Method not allowed."})
 		return
 	}
+	a.changeSession(w, r, learnerSession)
+}
+
+func (a *Auth) changeSession(w http.ResponseWriter, r *http.Request, scope sessionScope) {
 	var input struct {
 		Action   string `json:"action"`
 		Email    string `json:"email"`
@@ -214,38 +247,46 @@ func (a *Auth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Action == "logout" {
-		token, _ := authRequestToken(r)
+		token, _ := scope.requestToken(r)
 		if validOpaqueToken(token) {
-			if _, err := a.Store.orm().ExecContext(r.Context(), "DELETE FROM auth_sessions WHERE token_hash=$1", tokenHash(token)); err != nil {
+			if _, err := a.Store.orm().ExecContext(r.Context(), "DELETE FROM auth_sessions WHERE token_hash=$1", scope.tokenKey(token)); err != nil {
 				WriteError(w, err)
 				return
 			}
 		}
-		http.SetCookie(w, &http.Cookie{Name: "grammar_auth", Value: "", Path: "/", HttpOnly: true, Secure: a.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: -1, Expires: time.Unix(1, 0)})
+		a.setCookie(w, scope.cookieName, "", scope.cookiePath, time.Unix(1, 0), -1)
 		WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 	input.Name = strings.TrimSpace(input.Name)
+	if scope == adminSession && input.Action != "login" {
+		WriteError(w, &APIError{Status: http.StatusBadRequest, Message: "管理端仅支持登录或退出。"})
+		return
+	}
 	if (input.Action != "register" && input.Action != "login") || !validEmail(input.Email) || jsStringLength(input.Password) < 8 || jsStringLength(input.Password) > 128 || (input.Action == "register" && (input.Name == "" || jsStringLength(input.Name) > 80)) {
 		WriteError(w, &APIError{Status: http.StatusBadRequest, Message: "Enter a valid email and a password of 8–128 characters, and complete the required fields."})
 		return
 	}
-	if !a.allowAttempt(input.Email, time.Now()) {
+	if !a.allowAttempt(scope.keyPrefix+input.Email, time.Now()) {
 		WriteError(w, &APIError{Status: http.StatusTooManyRequests, Message: "Too many attempts. Please wait 15 minutes."})
 		return
 	}
-	user, token, expires, err := a.authenticate(r.Context(), input.Action, input.Email, input.Password, input.Name, guestRequestToken(r))
+	user, token, expires, err := a.authenticate(r.Context(), scope, input.Action, input.Email, input.Password, input.Name, guestRequestToken(r))
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	a.clearAttempts(input.Email)
-	a.setCookie(w, "grammar_auth", token, expires, authLifetime)
+	a.clearAttempts(scope.keyPrefix + input.Email)
+	a.setCookie(w, scope.cookieName, token, scope.cookiePath, expires, int(authLifetime.Seconds()))
+	if scope == adminSession {
+		WriteJSON(w, http.StatusOK, map[string]any{"user": user})
+		return
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"user": user, "token": token, "expiresAt": expires})
 }
 
-func (a *Auth) authenticate(ctx context.Context, action, email, password, name, guest string) (User, string, time.Time, error) {
+func (a *Auth) authenticate(ctx context.Context, scope sessionScope, action, email, password, name, guest string) (User, string, time.Time, error) {
 	tx, err := a.Store.beginORM(ctx)
 	if err != nil {
 		return User{}, "", time.Time{}, err
@@ -267,7 +308,8 @@ func (a *Auth) authenticate(ctx context.Context, action, email, password, name, 
 		}
 	} else {
 		var encoded string
-		err := tx.QueryRowContext(ctx, "SELECT id,email,name,password_hash FROM app_users WHERE email=$1", email).Scan(&user.ID, &user.Email, &user.Name, &encoded)
+		err := tx.QueryRowContext(ctx, `SELECT u.id,u.email,u.name,u.password_hash,m.user_id IS NOT NULL
+			FROM app_users u LEFT JOIN admin_members m ON m.user_id=u.id WHERE u.email=$1`, email).Scan(&user.ID, &user.Email, &user.Name, &encoded, &user.IsAdmin)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return User{}, "", time.Time{}, err
 		}
@@ -276,16 +318,31 @@ func (a *Auth) authenticate(ctx context.Context, action, email, password, name, 
 			return User{}, "", time.Time{}, &APIError{Status: http.StatusUnauthorized, Message: "Email or password is incorrect."}
 		}
 	}
+	if scope == adminSession && !user.IsAdmin {
+		return User{}, "", time.Time{}, &APIError{Status: http.StatusForbidden, Message: "当前账号没有管理权限。"}
+	}
 	token, err := newOpaqueToken()
 	if err != nil {
 		return User{}, "", time.Time{}, err
 	}
 	expires := time.Now().UTC().Add(authLifetime)
-	if _, err = tx.ExecContext(ctx, "INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)", tokenHash(token), user.ID, expires); err != nil {
+	if _, err = tx.ExecContext(ctx, "INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)", scope.tokenKey(token), user.ID, expires); err != nil {
 		return User{}, "", time.Time{}, err
 	}
-	if validOpaqueToken(guest) {
+	if scope == learnerSession && validOpaqueToken(guest) {
 		accountOwner, guestOwner := "user:"+user.ID, "guest:"+tokenHash(guest)
+		if _, err = tx.ExecContext(ctx, "UPDATE billing_quotes SET owner_key=$1,user_id=$2 WHERE owner_key=$3", accountOwner, user.ID, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE billing_runs SET owner_key=$1,user_id=$2 WHERE owner_key=$3", accountOwner, user.ID, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE billing_ledger SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE analytics_web_events SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE training_sessions SET owner_key=$1,user_id=$2 WHERE owner_key=$3", accountOwner, user.ID, guestOwner); err != nil {
 			return User{}, "", time.Time{}, err
 		}

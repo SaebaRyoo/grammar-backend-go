@@ -36,22 +36,24 @@ func NewID() string {
 }
 
 type User struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Name  string `json:"name"`
+	ID      string `json:"id"`
+	Email   string `json:"email"`
+	Name    string `json:"name"`
+	IsAdmin bool   `json:"isAdmin,omitempty"`
 }
 type Identity struct {
 	Owner string
 	User  *User
 }
 type Exercise struct {
-	ID          string   `json:"id"`
-	RuleID      int      `json:"ruleId"`
-	SectionID   string   `json:"sectionId"`
-	Sentence    string   `json:"sentence"`
-	Options     []string `json:"options"`
-	Answer      int      `json:"answer"`
-	Explanation string   `json:"explanation"`
+	ID          string             `json:"id"`
+	RuleID      int                `json:"ruleId"`
+	SectionID   string             `json:"sectionId"`
+	Sentence    string             `json:"sentence"`
+	Options     []string           `json:"options"`
+	Answer      int                `json:"answer"`
+	Explanation string             `json:"explanation"`
+	Structure   *SentenceStructure `json:"structure,omitempty"`
 }
 type Attempt struct {
 	QuestionID  string    `json:"questionId"`
@@ -63,29 +65,31 @@ type Attempt struct {
 	AnsweredAt  time.Time `json:"answeredAt"`
 }
 type GenerationPlan struct {
-	Input      TrainingInput    `json:"input"`
-	Allocation []RuleAllocation `json:"allocation"`
+	Input         TrainingInput    `json:"input"`
+	Allocation    []RuleAllocation `json:"allocation"`
+	ScenarioCards []*ScenarioCard  `json:"scenarioCards,omitempty"`
 }
 
 type Session struct {
-	GenerationPlan   *GenerationPlan `json:"-"`
-	GenerationStatus string          `json:"generationStatus"`
-	GenerationError  string          `json:"generationError"`
-	ID               string          `json:"id"`
-	Owner            string          `json:"-"`
-	RuleIDs          []int           `json:"ruleIds"`
-	SectionIDs       []string        `json:"sectionIds"`
-	Scene            string          `json:"scene"`
-	Scenes           []string        `json:"scenes"`
-	CustomScene      string          `json:"customScene"`
-	Provider         string          `json:"provider"`
-	Questions        []Exercise      `json:"questions"`
-	Attempts         []Attempt       `json:"attempts"`
-	CreatedAt        time.Time       `json:"createdAt"`
-	CompletedAt      *time.Time      `json:"completedAt"`
-	ExpiresAt        time.Time       `json:"expiresAt"`
-	PurgedAt         *time.Time      `json:"purgedAt"`
-	QuestionCount    int             `json:"questionCount"`
+	Billing          *TrainingBilling `json:"billing,omitempty"`
+	GenerationPlan   *GenerationPlan  `json:"-"`
+	GenerationStatus string           `json:"generationStatus"`
+	GenerationError  string           `json:"generationError"`
+	ID               string           `json:"id"`
+	Owner            string           `json:"-"`
+	RuleIDs          []int            `json:"ruleIds"`
+	SectionIDs       []string         `json:"sectionIds"`
+	Scene            string           `json:"scene"`
+	Scenes           []string         `json:"scenes"`
+	CustomScene      string           `json:"customScene"`
+	Provider         string           `json:"provider"`
+	Questions        []Exercise       `json:"questions"`
+	Attempts         []Attempt        `json:"attempts"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	CompletedAt      *time.Time       `json:"completedAt"`
+	ExpiresAt        time.Time        `json:"expiresAt"`
+	PurgedAt         *time.Time       `json:"purgedAt"`
+	QuestionCount    int              `json:"questionCount"`
 }
 type TrainingSummary struct {
 	ID            string     `json:"id"`
@@ -117,15 +121,20 @@ type RuleAllocation struct {
 	Count  int `json:"count"`
 }
 type TrainingInput struct {
-	RuleIDs     []int            `json:"ruleIds"`
-	SectionIDs  []string         `json:"sectionIds"`
-	Scene       string           `json:"scene"`
-	Scenes      []string         `json:"scenes"`
-	CustomScene string           `json:"customScene"`
-	Provider    string           `json:"provider"`
-	Count       int              `json:"count"`
-	TimeZone    string           `json:"timeZone"`
-	Allocation  []RuleAllocation `json:"-"`
+	RuleIDs            []int            `json:"ruleIds"`
+	SectionIDs         []string         `json:"sectionIds"`
+	Scene              string           `json:"scene"`
+	Scenes             []string         `json:"scenes"`
+	ScenarioCategories []string         `json:"scenarioCategories,omitempty"`
+	CustomScene        string           `json:"customScene"`
+	Provider           string           `json:"provider"`
+	Count              int              `json:"count"`
+	TimeZone           string           `json:"timeZone"`
+	Allocation         []RuleAllocation `json:"-"`
+	// Server-owned snapshot for the whole session. Nil entries are custom scenes.
+	scenarioCards []*ScenarioCard
+	// The allocated rule for each question in this batch.
+	ruleOrder []int
 }
 type Section struct {
 	ID    string       `json:"id"`
@@ -164,11 +173,15 @@ func SceneList(scene string, scenes []string) []string {
 func PublicSession(s *Session) map[string]any {
 	qs := make([]map[string]any, 0, len(s.Questions))
 	for _, q := range s.Questions {
-		qs = append(qs, map[string]any{"id": q.ID, "ruleId": q.RuleID, "sectionId": q.SectionID, "sentence": q.Sentence, "options": q.Options})
+		item := map[string]any{"id": q.ID, "ruleId": q.RuleID, "sectionId": q.SectionID, "sentence": q.Sentence, "options": q.Options}
+		if q.Structure != nil {
+			item["structure"] = q.Structure
+		}
+		qs = append(qs, item)
 	}
 	attempts := s.Attempts
 	if attempts == nil {
 		attempts = []Attempt{}
 	}
-	return map[string]any{"id": s.ID, "ruleIds": s.RuleIDs, "sectionIds": s.SectionIDs, "scene": s.Scene, "scenes": SceneList(s.Scene, s.Scenes), "customScene": s.CustomScene, "provider": s.Provider, "questions": qs, "attempts": attempts, "createdAt": s.CreatedAt, "completedAt": s.CompletedAt, "expiresAt": s.ExpiresAt, "questionCount": s.QuestionCount, "purgedAt": s.PurgedAt, "generatedCount": len(s.Questions), "generationStatus": s.GenerationStatus, "generationError": s.GenerationError}
+	return map[string]any{"id": s.ID, "ruleIds": s.RuleIDs, "sectionIds": s.SectionIDs, "scene": s.Scene, "scenes": SceneList(s.Scene, s.Scenes), "customScene": s.CustomScene, "provider": s.Provider, "questions": qs, "attempts": attempts, "createdAt": s.CreatedAt, "completedAt": s.CompletedAt, "expiresAt": s.ExpiresAt, "questionCount": s.QuestionCount, "purgedAt": s.PurgedAt, "generatedCount": len(s.Questions), "generationStatus": s.GenerationStatus, "generationError": s.GenerationError, "billing": s.Billing}
 }

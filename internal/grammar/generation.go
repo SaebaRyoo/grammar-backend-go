@@ -16,10 +16,11 @@ import (
 )
 
 type Generator struct {
-	Content *Content
-	Config  Config
-	Client  *http.Client
-	Bank    map[string]map[int][]BankTemplate
+	Content       *Content
+	ScenarioCards []ScenarioCard
+	Config        Config
+	Client        *http.Client
+	Bank          map[string]map[int][]BankTemplate
 }
 
 func generationFailure(status int, message string) error {
@@ -31,6 +32,9 @@ func (g *Generator) Generate(ctx context.Context, input TrainingInput) ([]Exerci
 	}
 	if input.Provider == "bank" {
 		return g.generateBank(input)
+	}
+	if err := g.prepareScenarioCards(&input); err != nil {
+		return nil, err
 	}
 	batches, err := planExerciseBatches(input)
 	if err != nil {
@@ -60,6 +64,9 @@ func (g *Generator) GenerateInitial(ctx context.Context, input TrainingInput) ([
 	}
 	if input.Provider == "bank" {
 		return g.generateBank(input)
+	}
+	if err := g.prepareScenarioCards(&input); err != nil {
+		return nil, err
 	}
 	return g.GenerateNext(ctx, input, nil)
 }
@@ -132,12 +139,13 @@ type generationRule struct {
 	Sections []generationSection `json:"sections"`
 }
 type wireQuestion struct {
-	RuleID      int      `json:"ruleId"`
-	SectionID   string   `json:"sectionId"`
-	Sentence    string   `json:"sentence"`
-	Options     []string `json:"options"`
-	Answer      *int     `json:"answer"`
-	Explanation string   `json:"explanation"`
+	RuleID      int                `json:"ruleId"`
+	SectionID   string             `json:"sectionId"`
+	Sentence    string             `json:"sentence"`
+	Options     []string           `json:"options"`
+	Answer      *int               `json:"answer"`
+	Explanation string             `json:"explanation"`
+	Structure   *SentenceStructure `json:"structure"`
 }
 
 var scenarioDescriptions = map[string]string{
@@ -231,11 +239,12 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 			data["validationReminder"] = lastError
 		}
 		userJSON, _ := json.Marshal(data)
-		body := map[string]any{"model": model, "messages": []map[string]string{{"role": "system", "content": generationPrompt(input.Count)}, {"role": "user", "content": string(userJSON)}}, "response_format": map[string]string{"type": "json_object"}, "max_tokens": min(16000, 1200+input.Count*900)}
+		body := map[string]any{"model": model, "messages": []map[string]string{{"role": "system", "content": generationPrompt(input.Count)}, {"role": "user", "content": string(userJSON)}}, "response_format": map[string]string{"type": "json_object"}, "max_tokens": min(16000, 1200+input.Count*1500)}
 		if input.Provider == "deepseek" {
 			body["thinking"] = map[string]string{"type": "disabled"}
 		}
 		payload, _ := json.Marshal(body)
+		accountingCtx := modelAttemptContext(ctx, input.Provider, model)
 		requestCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 		req, err := http.NewRequestWithContext(requestCtx, http.MethodPost, strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(payload))
 		if err != nil {
@@ -247,6 +256,7 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 		response, err := client.Do(req)
 		if err != nil {
 			cancel()
+			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, 0, "network_error", "", nil)
 			lastError = "The AI request failed or timed out."
 			log.Warn().Str("provider", input.Provider).Int("attempt", attempt+1).Msg("AI batch request failed")
 			continue
@@ -255,10 +265,12 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 		response.Body.Close()
 		cancel()
 		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "http_error", "", nil)
 			log.Warn().Int("status", response.StatusCode).Str("provider", input.Provider).Msg("AI provider rejected request")
 			return nil, generationFailure(502, "The AI provider rejected the request. Check its key, model and quota, or switch provider.")
 		}
 		if readErr != nil || len(raw) > 2*1024*1024 {
+			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", "", nil)
 			lastError = "The model response was incomplete or too large."
 			continue
 		}
@@ -272,9 +284,11 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 			Usage json.RawMessage `json:"usage"`
 		}
 		if err = json.Unmarshal(raw, &result); err != nil || len(result.Choices) == 0 {
+			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", "", result.Usage)
 			lastError = "The model returned no exercise content."
 			continue
 		}
+		usageID := recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", result.Choices[0].FinishReason, result.Usage)
 		event := log.Info().Str("provider", input.Provider).Int("attempt", attempt+1).Int("count", input.Count).Str("finish_reason", result.Choices[0].FinishReason)
 		if len(result.Usage) > 0 {
 			var usage struct {
@@ -313,6 +327,7 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 		for i := range questions {
 			questions[i].ID = NewID()
 		}
+		acceptModelAttempt(accountingCtx, usageID)
 		return questions, nil
 	}
 	return nil, generationFailure(502, "The model returned an incomplete or invalid exercise set. Please try again, switch provider, or use the question bank.")
@@ -324,7 +339,10 @@ func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesBy
 	questions := []Exercise{}
 	seen := map[string]bool{}
 	counts := map[int]int{}
-	for _, q := range raw {
+	for index, q := range raw {
+		if len(input.scenarioCards) > 0 && q.RuleID != input.ruleOrder[index] {
+			return nil, fmt.Errorf("use the ruleId assigned to each questionIndex in scenarioPlan")
+		}
 		rule, ok := rulesByID[q.RuleID]
 		if !ok {
 			return nil, fmt.Errorf("use only selected ruleId and sectionId values")
@@ -359,7 +377,12 @@ func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesBy
 		}
 		seen[norm] = true
 		counts[q.RuleID]++
-		questions = append(questions, Exercise{RuleID: q.RuleID, SectionID: q.SectionID, Sentence: q.Sentence, Options: q.Options, Answer: *q.Answer, Explanation: q.Explanation})
+		question := Exercise{RuleID: q.RuleID, SectionID: q.SectionID, Sentence: q.Sentence, Options: q.Options, Answer: *q.Answer, Explanation: q.Explanation, Structure: q.Structure}
+		normalizeStructureSeparators(question.Structure)
+		if err := validateSentenceStructure(question); err != nil {
+			return nil, fmt.Errorf("question %d: %w", index+1, err)
+		}
+		questions = append(questions, question)
 	}
 	if err := assertExerciseDiversity(append(append([]Exercise{}, previous...), questions...)); err != nil {
 		return nil, err

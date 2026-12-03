@@ -54,7 +54,21 @@ func (s *Store) SaveSession(ctx context.Context, session *Session) error {
 		}
 	}
 	return s.ORM.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var userID *string
+		if session.Provider != "bank" {
+			var owner string
+			err := gormRaw(tx, "SELECT owner_key,user_id FROM billing_runs WHERE session_id=$1 AND status='active' FOR UPDATE", session.ID).Row().Scan(&owner, &userID)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if err == nil {
+				session.Owner = owner
+			}
+		}
 		row := map[string]any{"id": session.ID, "owner_key": session.Owner, "rule_ids": gorm.Expr("ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::integer)", jsonValue(session.RuleIDs)), "section_ids": gorm.Expr("ARRAY(SELECT jsonb_array_elements_text(?::jsonb))", jsonValue(session.SectionIDs)), "scene": session.Scene, "scenes": gorm.Expr("ARRAY(SELECT jsonb_array_elements_text(?::jsonb))", jsonValue(session.Scenes)), "custom_scene": session.CustomScene, "provider": session.Provider, "created_at": session.CreatedAt, "expires_at": session.ExpiresAt, "question_count": session.QuestionCount, "generation_status": session.GenerationStatus, "generation_error": session.GenerationError}
+		if userID != nil {
+			row["user_id"] = *userID
+		}
 		if session.GenerationPlan != nil {
 			encoded, err := json.Marshal(session.GenerationPlan)
 			if err != nil {
@@ -67,11 +81,14 @@ func (s *Store) SaveSession(ctx context.Context, session *Session) error {
 		}
 		for position, q := range session.Questions {
 			row := map[string]any{"id": q.ID, "session_id": session.ID, "position": position, "rule_id": q.RuleID, "section_id": q.SectionID, "sentence": q.Sentence, "options": gorm.Expr("?::jsonb", jsonValue(q.Options)), "answer": q.Answer, "explanation": q.Explanation}
+			if q.Structure != nil {
+				row["structure"] = gorm.Expr("?::jsonb", jsonValue(q.Structure))
+			}
 			if err := tx.Table("training_questions").Create(row).Error; err != nil {
 				return err
 			}
 		}
-		return nil
+		return settleBillingBatch(ctx, ormConnection{db: tx}, session.ID, 0, len(session.Questions))
 	})
 }
 
@@ -166,10 +183,13 @@ func scanSession(row rowScanner) (*Session, error) {
 }
 func scanQuestion(row rowScanner) (Exercise, error) {
 	var q Exercise
-	var options []byte
-	err := row.Scan(&q.ID, &q.RuleID, &q.SectionID, &q.Sentence, &options, &q.Answer, &q.Explanation)
+	var options, structure []byte
+	err := row.Scan(&q.ID, &q.RuleID, &q.SectionID, &q.Sentence, &options, &q.Answer, &q.Explanation, &structure)
 	if err == nil {
 		err = json.Unmarshal(options, &q.Options)
+	}
+	if err == nil && len(structure) > 0 && string(structure) != "null" {
+		err = json.Unmarshal(structure, &q.Structure)
 	}
 	return q, err
 }
@@ -195,7 +215,7 @@ func (s *Store) GetSession(ctx context.Context, id, owner string) (*Session, err
 	if sessionIsExpired(session) {
 		return nil, expiredError()
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id,rule_id,section_id,sentence,options,answer,explanation FROM training_questions WHERE session_id=$1 ORDER BY position`, id)
+	rows, err := tx.QueryContext(ctx, `SELECT id,rule_id,section_id,sentence,options,answer,explanation,structure FROM training_questions WHERE session_id=$1 ORDER BY position`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -226,6 +246,10 @@ func (s *Store) GetSession(ctx context.Context, id, owner string) (*Session, err
 	}
 	err = rows.Err()
 	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	session.Billing, err = trainingBilling(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +289,7 @@ func (s *Store) SubmitAnswer(ctx context.Context, id, owner, questionID string, 
 	if !errors.Is(err, sql.ErrNoRows) {
 		return empty, err
 	}
-	q, err := scanQuestion(tx.QueryRowContext(ctx, `SELECT q.id,q.rule_id,q.section_id,q.sentence,q.options,q.answer,q.explanation FROM training_questions q LEFT JOIN training_attempts a ON a.session_id=q.session_id AND a.question_id=q.id WHERE q.session_id=$1 AND a.question_id IS NULL ORDER BY q.position LIMIT 1`, id))
+	q, err := scanQuestion(tx.QueryRowContext(ctx, `SELECT q.id,q.rule_id,q.section_id,q.sentence,q.options,q.answer,q.explanation,q.structure FROM training_questions q LEFT JOIN training_attempts a ON a.session_id=q.session_id AND a.question_id=q.id WHERE q.session_id=$1 AND a.question_id IS NULL ORDER BY q.position LIMIT 1`, id))
 	if errors.Is(err, sql.ErrNoRows) || err == nil && q.ID != questionID {
 		return empty, &APIError{Status: 409, Message: "Answer the current question first."}
 	}

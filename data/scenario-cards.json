@@ -1,0 +1,1634 @@
+[
+  {
+    "id": "S-001",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "早晨轮用卫生间",
+    "titleEn": "A turn in the bathroom",
+    "roles": "a schoolchild and a parent",
+    "place": "outside the family's only bathroom",
+    "goal": "Get everyone ready before the school bus comes.",
+    "obstacle": "One child is brushing their teeth and the other still needs to wash their face.",
+    "register": "hurried family conversation",
+    "grammar": [
+      "imperatives",
+      "present continuous"
+    ]
+  },
+  {
+    "id": "S-002",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "周末谁来接孩子",
+    "titleEn": "Who is picking up the children?",
+    "roles": "two parents planning their weekend",
+    "place": "at the kitchen table",
+    "goal": "Divide the cooking, shopping and school pickup between them.",
+    "obstacle": "The swimming lesson ends just as one parent has to start cooking.",
+    "register": "informal planning conversation",
+    "grammar": [
+      "future arrangements",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-003",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "冰箱里的牛奶过期了",
+    "titleEn": "Who bought this milk?",
+    "roles": "siblings who share a fridge",
+    "place": "in the kitchen before breakfast",
+    "goal": "Find out when the open carton of milk was bought.",
+    "obstacle": "There are two identical cartons and each sibling remembers a different shopping trip.",
+    "register": "casual questions over breakfast",
+    "grammar": [
+      "past simple",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-004",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "请邻居调整装修时间",
+    "titleEn": "Could the drilling wait?",
+    "roles": "a tenant and the neighbour upstairs",
+    "place": "on the neighbour's doorstep",
+    "goal": "Agree on a quieter hour for some noisy drilling.",
+    "obstacle": "The tenant works nights and the neighbour has rented the drill for one day.",
+    "register": "polite face-to-face request",
+    "grammar": [
+      "modal verbs",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-005",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "家里能养宠物吗",
+    "titleEn": "Is there room for a pet?",
+    "roles": "a couple considering adopting a pet",
+    "place": "in their small flat",
+    "goal": "Decide which pet would fit their daily routine.",
+    "obstacle": "One partner travels often and the building has no garden.",
+    "register": "informal discussion",
+    "grammar": [
+      "comparatives",
+      "second conditional"
+    ]
+  },
+  {
+    "id": "S-006",
+    "category": "home",
+    "scene": "life",
+    "titleZh": "教父母发起视频通话",
+    "titleEn": "Making the first video call",
+    "roles": "an adult child and a parent",
+    "place": "on a phone call from home",
+    "goal": "Talk the parent through starting a video call.",
+    "obstacle": "The parent can hear the ringtone but keeps tapping the camera switch instead of the answer button.",
+    "register": "patient spoken instructions",
+    "grammar": [
+      "imperatives",
+      "sequence adverbs"
+    ]
+  },
+  {
+    "id": "S-007",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "申请延期交作业",
+    "titleEn": "One more day for an assignment",
+    "roles": "a student and their tutor",
+    "place": "by email after class",
+    "goal": "Request one extra day to finish an assignment.",
+    "obstacle": "A power cut interrupted the upload and the portal now shows the work as late.",
+    "register": "courteous email",
+    "grammar": [
+      "modal verbs",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-008",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "小组作业少了一页",
+    "titleEn": "The missing slide",
+    "roles": "three students on the same project",
+    "place": "in a study room",
+    "goal": "Agree on how to finish a presentation together.",
+    "obstacle": "Their rehearsal starts in an hour and the person with the missing slide thought it was optional.",
+    "register": "small-group discussion",
+    "grammar": [
+      "present perfect",
+      "suggestions"
+    ]
+  },
+  {
+    "id": "S-009",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "借书逾期，罚款怎么算",
+    "titleEn": "An overdue library book",
+    "roles": "a student and a librarian",
+    "place": "at the library returns desk",
+    "goal": "Return an overdue book and clarify the charge.",
+    "obstacle": "The book went into the returns box before closing but was scanned the next morning.",
+    "register": "polite service-counter exchange",
+    "grammar": [
+      "past simple",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-010",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "宿舍熄灯后还在打游戏",
+    "titleEn": "Quiet hours in a shared room",
+    "roles": "two roommates with different schedules",
+    "place": "in their dorm room",
+    "goal": "Agree on quiet hours during late-night games.",
+    "obstacle": "Headphones stop the game sounds but the player's voice chat still wakes the roommate.",
+    "register": "tactful conversation",
+    "grammar": [
+      "modal verbs",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-011",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "家长会上的课堂反馈",
+    "titleEn": "A pattern in the last lesson",
+    "roles": "a teacher and a parent",
+    "place": "at a parent-teacher meeting",
+    "goal": "Describe when the child loses focus and agree on a small change.",
+    "obstacle": "The child pays attention in group activities but misses instructions after lunch.",
+    "register": "supportive meeting",
+    "grammar": [
+      "present simple",
+      "adverbs of frequency"
+    ]
+  },
+  {
+    "id": "S-012",
+    "category": "school",
+    "scene": "life",
+    "titleZh": "向同学介绍高考",
+    "titleEn": "How the entrance exam works",
+    "roles": "an exchange student and a classmate",
+    "place": "over lunch on campus",
+    "goal": "Explain how a university entrance exam works back home.",
+    "obstacle": "The classmate assumes applicants take a separate exam at each university.",
+    "register": "informal explanation",
+    "grammar": [
+      "comparatives",
+      "relative clauses"
+    ]
+  },
+  {
+    "id": "S-013",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "请病假并交接工作",
+    "titleEn": "Covering a shift at short notice",
+    "roles": "an employee and their team lead",
+    "place": "on the phone before a shift",
+    "goal": "Ask for sick leave and hand over an afternoon appointment.",
+    "obstacle": "The colleague who usually covers is already booked with another client.",
+    "register": "brief workplace phone call",
+    "grammar": [
+      "modal verbs",
+      "future arrangements"
+    ]
+  },
+  {
+    "id": "S-014",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "会议邀请撞了时间",
+    "titleEn": "Two meetings in one slot",
+    "roles": "colleagues in different offices",
+    "place": "in a team calendar chat",
+    "goal": "Confirm a meeting time that both can attend.",
+    "obstacle": "One invitation shows local time and the other shows the organiser's time zone.",
+    "register": "workplace chat",
+    "grammar": [
+      "indirect questions",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-015",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "向客户解释订单延误",
+    "titleEn": "Where is the delayed order?",
+    "roles": "a support agent and a customer",
+    "place": "in a customer-service email thread",
+    "goal": "Explain why an order is late and confirm the next update.",
+    "obstacle": "The tracking page still shows yesterday's date and the warehouse has only a partial shipment.",
+    "register": "apologetic service email",
+    "grammar": [
+      "passive voice",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-016",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "面试时说明转职原因",
+    "titleEn": "Why this change of role?",
+    "roles": "a hiring manager and an applicant",
+    "place": "in a job interview",
+    "goal": "Explain why the applicant wants to change jobs.",
+    "obstacle": "The new role has a different title but uses skills the applicant already practises.",
+    "register": "interview answer",
+    "grammar": [
+      "present perfect",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-017",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "会议上让同事把话说完",
+    "titleEn": "Giving a colleague the floor",
+    "roles": "a meeting chair and two team leads",
+    "place": "during a cross-team call",
+    "goal": "Let a colleague finish a proposal and invite a response.",
+    "obstacle": "Another speaker interrupts because they think the proposal has already been approved.",
+    "register": "diplomatic meeting dialogue",
+    "grammar": [
+      "modal verbs",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-018",
+    "category": "work",
+    "scene": "work",
+    "titleZh": "两笔报销只有一张发票",
+    "titleEn": "Two expenses on one invoice",
+    "roles": "an employee and an accounts clerk",
+    "place": "in the expense approval inbox",
+    "goal": "Request reimbursement and explain the amount.",
+    "obstacle": "A single invoice covers two departments and the form accepts only one total.",
+    "register": "formal email",
+    "grammar": [
+      "passive voice",
+      "relative clauses"
+    ]
+  },
+  {
+    "id": "S-019",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "没带小票，能换牛奶吗",
+    "titleEn": "Exchanging milk without a receipt",
+    "roles": "a customer and a supermarket clerk",
+    "place": "at the supermarket service desk",
+    "goal": "Exchange a carton of milk that was past its date when purchased.",
+    "obstacle": "The clerk asks for a receipt, but the customer only has the card payment on their phone.",
+    "register": "polite but concerned counter conversation",
+    "grammar": [
+      "modal verbs",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-020",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "网购衣服尺码不合适",
+    "titleEn": "An exchange for the right size",
+    "roles": "an online shopper and a support agent",
+    "place": "in a live support chat",
+    "goal": "Arrange an exchange for a shirt that does not fit.",
+    "obstacle": "The bag says medium, while the label sewn into the shirt says small.",
+    "register": "concise customer-service chat",
+    "grammar": [
+      "present perfect",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-021",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "送来的午餐是别人的",
+    "titleEn": "Someone else's lunch order",
+    "roles": "a customer and a takeaway supervisor",
+    "place": "on a call to the restaurant",
+    "goal": "Describe the wrong meal and request a refund.",
+    "obstacle": "The name on the bag is correct, but the receipt inside belongs to a different order.",
+    "register": "polite complaint by phone",
+    "grammar": [
+      "present perfect",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-022",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "菜市场能便宜一点吗",
+    "titleEn": "A price for the whole basket",
+    "roles": "a shopper and a market stallholder",
+    "place": "beside a fruit stall",
+    "goal": "Agree on a price for buying a whole basket.",
+    "obstacle": "The shopper expects a bulk discount and the stallholder has priced each piece separately.",
+    "register": "informal bargaining",
+    "grammar": [
+      "comparatives",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-023",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "约看二手商品",
+    "titleEn": "Meeting to inspect a used bike",
+    "roles": "a second-hand buyer and a seller",
+    "place": "in a marketplace message thread",
+    "goal": "Ask about the bike's condition and arrange a meeting.",
+    "obstacle": "A photo hides a mark on the frame and daylight viewing is possible only after work.",
+    "register": "short direct messages",
+    "grammar": [
+      "present simple",
+      "question forms"
+    ]
+  },
+  {
+    "id": "S-024",
+    "category": "shopping",
+    "scene": "life",
+    "titleZh": "账单上多算了一件",
+    "titleEn": "An extra item on the bill",
+    "roles": "a customer and a cashier",
+    "place": "at the checkout",
+    "goal": "Check the receipt and correct an extra charge.",
+    "obstacle": "Two identical lines appear even though the customer bought just one box.",
+    "register": "courteous request for clarification",
+    "grammar": [
+      "past simple",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-025",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "点菜前确认花生成分",
+    "titleEn": "Checking a dish for peanuts",
+    "roles": "a diner and a server",
+    "place": "at a restaurant table",
+    "goal": "Ask the server to check a dish with the kitchen before ordering.",
+    "obstacle": "The menu lists the sauce but gives no ingredients, and the diner has a peanut allergy.",
+    "register": "careful spoken request",
+    "grammar": [
+      "modal verbs",
+      "relative clauses"
+    ]
+  },
+  {
+    "id": "S-026",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "入住时房间还没打扫",
+    "titleEn": "The room is still being cleaned",
+    "roles": "a hotel guest and a receptionist",
+    "place": "at the front desk",
+    "goal": "Ask for a clean room after check-in.",
+    "obstacle": "The key has been issued but the previous guest's towels are still inside.",
+    "register": "polite complaint",
+    "grammar": [
+      "present perfect",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-027",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "民宿退房和垃圾分类",
+    "titleEn": "Which bin before checkout?",
+    "roles": "a host and an overnight guest",
+    "place": "in a holiday flat",
+    "goal": "Explain where rubbish goes and when the guest must leave.",
+    "obstacle": "The bins are locked until morning and the guest plans to leave very early.",
+    "register": "host's written checkout note",
+    "grammar": [
+      "imperatives",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-028",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "聚餐分账少了一份",
+    "titleEn": "The bill does not add up",
+    "roles": "friends sharing a meal",
+    "place": "at a restaurant as the bill arrives",
+    "goal": "Work out why the pooled money falls short.",
+    "obstacle": "One friend left early and thought the shared starter was included in their transfer.",
+    "register": "informal conversation",
+    "grammar": [
+      "past simple",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-029",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "咖啡换燕麦奶并少糖",
+    "titleEn": "Changing a coffee order",
+    "roles": "a customer and a barista",
+    "place": "at a café counter",
+    "goal": "Order an iced drink with oat milk and less sugar.",
+    "obstacle": "The syrup is already mixed into one of the drinks on offer.",
+    "register": "friendly counter dialogue",
+    "grammar": [
+      "polite requests",
+      "quantity expressions"
+    ]
+  },
+  {
+    "id": "S-030",
+    "category": "hospitality",
+    "scene": "life",
+    "titleZh": "外卖员找不到楼栋",
+    "titleEn": "Two buildings with the same number",
+    "roles": "a delivery rider and a resident",
+    "place": "on a call at a housing estate",
+    "goal": "Guide the rider to the correct entrance.",
+    "obstacle": "Both blocks display number eight and the map pin points to the closed gate.",
+    "register": "phone directions",
+    "grammar": [
+      "present continuous",
+      "prepositions of place"
+    ]
+  },
+  {
+    "id": "S-031",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "地铁坐反方向怎么换乘",
+    "titleEn": "Back to the right platform",
+    "roles": "a passenger and a station attendant",
+    "place": "on a metro platform",
+    "goal": "Find the quickest way back after boarding in the wrong direction.",
+    "obstacle": "The return platform is across the tracks and one connecting passage is closed.",
+    "register": "polite request for directions",
+    "grammar": [
+      "indirect questions",
+      "prepositions of movement"
+    ]
+  },
+  {
+    "id": "S-032",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "打车时询问绕路原因",
+    "titleEn": "A longer taxi route",
+    "roles": "a passenger and a taxi driver",
+    "place": "in a taxi approaching a bridge",
+    "goal": "Clarify why the taxi is taking a longer route.",
+    "obstacle": "The passenger's map shows a shortcut and the driver has just seen a closure sign.",
+    "register": "tactful spoken question",
+    "grammar": [
+      "comparatives",
+      "past simple"
+    ]
+  },
+  {
+    "id": "S-033",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "到达后行李没出现",
+    "titleEn": "A case missing from the belt",
+    "roles": "a passenger and a baggage clerk",
+    "place": "at the arrivals desk",
+    "goal": "Describe a missing suitcase well enough for staff to identify it.",
+    "obstacle": "Several cases are dark blue and the luggage tag is inside a coat pocket.",
+    "register": "lost-property report",
+    "grammar": [
+      "relative clauses",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-034",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "航班延误后改签",
+    "titleEn": "A delayed connection",
+    "roles": "an airline agent and a traveller",
+    "place": "at an airport transfer desk",
+    "goal": "Ask about rebooking and an overnight room after a flight delay.",
+    "obstacle": "The last connection has left and the traveller's bag was checked through.",
+    "register": "polite service dialogue",
+    "grammar": [
+      "first conditional",
+      "future forms"
+    ]
+  },
+  {
+    "id": "S-035",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "共享单车开锁失败",
+    "titleEn": "A rental bike that will not unlock",
+    "roles": "a rider and a support agent",
+    "place": "in the bike rental app chat",
+    "goal": "Explain why the rider needs the trip charge checked.",
+    "obstacle": "The timer has started, but the lock is still closed after scanning the code.",
+    "register": "short support messages",
+    "grammar": [
+      "present continuous",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-036",
+    "category": "transport",
+    "scene": "life",
+    "titleZh": "公交车上让座",
+    "titleEn": "Offering a seat for one stop",
+    "roles": "a seated passenger and an older passenger",
+    "place": "on a crowded bus",
+    "goal": "Offer a seat and respond to thanks.",
+    "obstacle": "The older passenger is getting off shortly and would rather stay near the door.",
+    "register": "friendly spoken exchange",
+    "grammar": [
+      "polite offers",
+      "present continuous"
+    ]
+  },
+  {
+    "id": "S-037",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "向医生说明头痛持续多久",
+    "titleEn": "When the headache started",
+    "roles": "a patient and a doctor",
+    "place": "in a consultation room",
+    "goal": "Describe the duration of a headache and poor sleep.",
+    "obstacle": "The patient remembers the first bad night but is unsure which symptom came first.",
+    "register": "brief symptom history",
+    "grammar": [
+      "present perfect",
+      "time expressions"
+    ]
+  },
+  {
+    "id": "S-038",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "在药店确认用药问题",
+    "titleEn": "Asking the pharmacist to check",
+    "roles": "a customer and a pharmacist",
+    "place": "at a pharmacy counter",
+    "goal": "Ask the pharmacist to check whether two medicines can be taken together.",
+    "obstacle": "The customer knows the usual medicine by its packaging and has a photo rather than the name.",
+    "register": "careful question at the counter",
+    "grammar": [
+      "indirect questions",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-039",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "挂号大厅该去哪个窗口",
+    "titleEn": "Finding the right hospital desk",
+    "roles": "a patient and a reception clerk",
+    "place": "in a hospital registration hall",
+    "goal": "Ask where to go for urgent assessment.",
+    "obstacle": "The queue display covers routine visits only and the signs use unfamiliar terms.",
+    "register": "brief polite enquiry",
+    "grammar": [
+      "indirect questions",
+      "comparatives"
+    ]
+  },
+  {
+    "id": "S-040",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "看懂体检报告上的标记",
+    "titleEn": "A question about the marked results",
+    "roles": "a patient and a clinician",
+    "place": "at a follow-up appointment",
+    "goal": "Ask which marked results the clinician wants to discuss.",
+    "obstacle": "The report highlights several numbers without explaining what the marks mean.",
+    "register": "appointment dialogue",
+    "grammar": [
+      "passive voice",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-041",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "工作压力大时想戒烟",
+    "titleEn": "Talking about a difficult habit",
+    "roles": "two friends who take breaks together",
+    "place": "outside the office at lunchtime",
+    "goal": "Explain what makes quitting smoking difficult and ask a friend for support.",
+    "obstacle": "One friend offers reminders, while the other finds reminders stressful during deadlines.",
+    "register": "supportive conversation",
+    "grammar": [
+      "gerunds",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-042",
+    "category": "health",
+    "scene": "life",
+    "titleZh": "和教练商量饮食与锻炼习惯",
+    "titleEn": "A routine that fits late shifts",
+    "roles": "a gym member and a coach",
+    "place": "at a gym induction",
+    "goal": "Describe eating and exercise habits before setting a fitness goal.",
+    "obstacle": "The weekly form assumes fixed mealtimes, but the member works rotating shifts.",
+    "register": "informal coaching interview",
+    "grammar": [
+      "present simple",
+      "adverbs of frequency"
+    ]
+  },
+  {
+    "id": "S-043",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "热水器坏了，约房东维修",
+    "titleEn": "Booking a repair for the water heater",
+    "roles": "a tenant and a landlord",
+    "place": "on a call from a rented flat",
+    "goal": "Report the fault and agree when a repair visit can take place.",
+    "obstacle": "The heater works for a minute before going cold, and nobody is home during office hours.",
+    "register": "practical phone call",
+    "grammar": [
+      "present perfect",
+      "polite requests"
+    ]
+  },
+  {
+    "id": "S-044",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "押金扣了哪一笔",
+    "titleEn": "An unexplained deposit deduction",
+    "roles": "a former tenant and a landlord",
+    "place": "in an email after moving out",
+    "goal": "Request a breakdown of the security deposit refund.",
+    "obstacle": "The refund mentions cleaning but the tenant has a signed checkout sheet.",
+    "register": "formal email enquiry",
+    "grammar": [
+      "passive voice",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-045",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "物业调解楼上噪音",
+    "titleEn": "Agreeing on quiet hours",
+    "roles": "a resident, their neighbour and a building manager",
+    "place": "in the building office",
+    "goal": "Agree on a time for noisy repairs.",
+    "obstacle": "The neighbour believes the manager already told everyone about the work.",
+    "register": "mediated conversation",
+    "grammar": [
+      "reported speech",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-046",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "取件码过期了",
+    "titleEn": "A parcel code that has expired",
+    "roles": "a resident and a courier",
+    "place": "on the phone at a parcel locker",
+    "goal": "Ask for a fresh collection code.",
+    "obstacle": "The parcel arrived yesterday but the old code now opens an empty screen.",
+    "register": "brief phone request",
+    "grammar": [
+      "present perfect",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-047",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "搬家前预约电梯",
+    "titleEn": "Booking the lift for moving day",
+    "roles": "a new resident and a property manager",
+    "place": "at the building reception desk",
+    "goal": "Reserve the service lift for a moving van.",
+    "obstacle": "The van is booked for Saturday morning and the lift is shared by two buildings.",
+    "register": "procedural enquiry",
+    "grammar": [
+      "passive voice",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-048",
+    "category": "housing",
+    "scene": "life",
+    "titleZh": "打扫时碰碎了杯子",
+    "titleEn": "A broken cup during cleaning",
+    "roles": "a housekeeper and a resident",
+    "place": "in the kitchen after a cleaning visit",
+    "goal": "Explain what happened and agree how to make it right.",
+    "obstacle": "The cupboard door sticks and the cup was part of a matching set.",
+    "register": "apology and response",
+    "grammar": [
+      "past simple",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-049",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "开户时说明入账来源",
+    "titleEn": "Explaining a transfer at the bank",
+    "roles": "a new customer and a bank clerk",
+    "place": "at a bank appointment",
+    "goal": "Answer a question about where a recent transfer came from.",
+    "obstacle": "The transfer label gives an abbreviation instead of the employer's full name.",
+    "register": "formal interview",
+    "grammar": [
+      "present perfect",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-050",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "信用卡上有两笔相同扣款",
+    "titleEn": "Two charges for one payment",
+    "roles": "a cardholder and a bank agent",
+    "place": "on a customer-service call",
+    "goal": "Ask the agent to check two similar charges.",
+    "obstacle": "Only one purchase was made, and one entry still says pending.",
+    "register": "formal telephone complaint",
+    "grammar": [
+      "present perfect",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-051",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "询问保险拒赔原因",
+    "titleEn": "A claim letter with no explanation",
+    "roles": "a policyholder and a claims handler",
+    "place": "in an email exchange",
+    "goal": "Ask for clarification of a rejected claim.",
+    "obstacle": "The reply quotes a paragraph number but does not identify the missing item.",
+    "register": "formal written enquiry",
+    "grammar": [
+      "indirect questions",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-052",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "向银行核实可疑短信",
+    "titleEn": "Checking a suspicious message",
+    "roles": "a customer and a bank representative",
+    "place": "on a call to the bank's usual number",
+    "goal": "Ask whether the bank sent an unexpected message.",
+    "obstacle": "The text mentions a payment the customer does not recognise and asks for a quick response.",
+    "register": "cautious telephone enquiry",
+    "grammar": [
+      "modal verbs",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-053",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "咨询欠薪需要带哪些材料",
+    "titleEn": "Documents for a pay enquiry",
+    "roles": "an employee and an advice-desk receptionist",
+    "place": "at a labour advice centre",
+    "goal": "Check which documents to bring to an appointment about unpaid wages.",
+    "obstacle": "The employee has payslips but their hours were agreed verbally.",
+    "register": "formal appointment enquiry",
+    "grammar": [
+      "present perfect",
+      "purpose clauses"
+    ]
+  },
+  {
+    "id": "S-054",
+    "category": "finance",
+    "scene": "life",
+    "titleZh": "签约前询问提前退租条款",
+    "titleEn": "Reading an early-exit clause",
+    "roles": "a prospective tenant and a legal adviser",
+    "place": "at a contract review appointment",
+    "goal": "Ask the adviser to explain an early-exit clause in plain English.",
+    "obstacle": "Two parts of the draft mention different notice periods.",
+    "register": "formal clarification",
+    "grammar": [
+      "relative clauses",
+      "conditionals"
+    ]
+  },
+  {
+    "id": "S-055",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "申诉异常账号登录",
+    "titleEn": "Reporting an unfamiliar sign-in",
+    "roles": "an account holder and a platform support agent",
+    "place": "in a support form",
+    "goal": "Describe an unexpected sign-in and request account recovery.",
+    "obstacle": "The alert lists a device the account holder does not own and the profile picture has changed.",
+    "register": "factual written report",
+    "grammar": [
+      "passive voice",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-056",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "群聊转发消息前先核实",
+    "titleEn": "Checking a rumour before sharing it",
+    "roles": "a group moderator and chat members",
+    "place": "in a neighbourhood group chat",
+    "goal": "Ask members to check a circulating announcement.",
+    "obstacle": "Two forwarded screenshots give different dates and neither names the original source.",
+    "register": "short group announcement",
+    "grammar": [
+      "reported speech",
+      "imperatives"
+    ]
+  },
+  {
+    "id": "S-057",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "一条评论引起了误解",
+    "titleEn": "When a joke reads as criticism",
+    "roles": "two people in an online discussion",
+    "place": "in a private message thread",
+    "goal": "Explain the intended tone and repair a misunderstanding.",
+    "obstacle": "A joking reply was read without the earlier comment it referred to.",
+    "register": "conciliatory direct message",
+    "grammar": [
+      "past continuous",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-058",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "视频会议断线后请人重述",
+    "titleEn": "The part the meeting missed",
+    "roles": "a meeting host and a remote speaker",
+    "place": "on a video call",
+    "goal": "Ask the speaker to repeat one point and resume the agenda.",
+    "obstacle": "The audio froze while the shared slides kept advancing.",
+    "register": "brief meeting dialogue",
+    "grammar": [
+      "present continuous",
+      "polite requests"
+    ]
+  },
+  {
+    "id": "S-059",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "收到的商品和直播展示不同",
+    "titleEn": "A purchase that differs from the livestream",
+    "roles": "a viewer and a marketplace agent",
+    "place": "in a complaint form",
+    "goal": "Report the difference between a delivered product and the one shown.",
+    "obstacle": "The stream has ended and the listing now displays a different photograph.",
+    "register": "written complaint",
+    "grammar": [
+      "passive voice",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-060",
+    "category": "digital",
+    "scene": "life",
+    "titleZh": "申请删除泄露隐私的内容",
+    "titleEn": "Asking a platform to remove a post",
+    "roles": "a platform user and a moderation team",
+    "place": "in a platform support email",
+    "goal": "Request removal of personal information from a public post.",
+    "obstacle": "The post was copied into another thread and the user can identify both links.",
+    "register": "formal email",
+    "grammar": [
+      "passive voice",
+      "purpose clauses"
+    ]
+  },
+  {
+    "id": "S-061",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "在异国餐厅说明饮食要求",
+    "titleEn": "Checking a dish while travelling",
+    "roles": "a traveller and a server",
+    "place": "at a small restaurant abroad",
+    "goal": "Explain a dietary requirement and ask how a dish is prepared.",
+    "obstacle": "The translated menu names the vegetables but leaves out what goes into the broth.",
+    "register": "respectful spoken enquiry",
+    "grammar": [
+      "relative clauses",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-062",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "在海关解释携带药品的原因",
+    "titleEn": "Explaining what is in the medicine bag",
+    "roles": "a traveller and a customs officer",
+    "place": "at an arrivals counter",
+    "goal": "Explain who the packed medicine is for and why there are several boxes.",
+    "obstacle": "The officer sees several identical boxes and the traveller has a long itinerary.",
+    "register": "formal question and answer",
+    "grammar": [
+      "reason clauses",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-063",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "向交换生介绍春节送礼",
+    "titleEn": "Choosing a gift for a Spring Festival visit",
+    "roles": "a student and an exchange student",
+    "place": "on the way to a family celebration",
+    "goal": "Explain a gift custom in the host family.",
+    "obstacle": "The visitor has heard general advice but does not know what this particular family prefers.",
+    "register": "informal cultural explanation",
+    "grammar": [
+      "present simple",
+      "comparatives"
+    ]
+  },
+  {
+    "id": "S-064",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "国际会议上请对方重复",
+    "titleEn": "Could you repeat the last figure?",
+    "roles": "two delegates at a conference",
+    "place": "during a breakout discussion",
+    "goal": "Ask a speaker to repeat a detail respectfully.",
+    "obstacle": "The listener cannot tell whether the speaker said thirteen or thirty over the room microphone.",
+    "register": "polite meeting interruption",
+    "grammar": [
+      "indirect questions",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-065",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "景点排队时提醒来客",
+    "titleEn": "Finding the end of the queue",
+    "roles": "two visitors waiting for admission",
+    "place": "beside the entrance to an exhibition",
+    "goal": "Politely show a newcomer where to queue.",
+    "obstacle": "A side entrance makes the middle of the line look like its starting point.",
+    "register": "tactful public reminder",
+    "grammar": [
+      "imperatives",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-066",
+    "category": "travel",
+    "scene": "life",
+    "titleZh": "结账时询问当地小费习惯",
+    "titleEn": "Is service already included?",
+    "roles": "a visitor and a server",
+    "place": "at a restaurant payment counter",
+    "goal": "Find out how service is handled before paying.",
+    "obstacle": "The receipt lists a service item and the card terminal also offers a tip screen.",
+    "register": "discreet spoken enquiry",
+    "grammar": [
+      "indirect questions",
+      "conditionals"
+    ]
+  },
+  {
+    "id": "S-067",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "在地铁失物处登记手机",
+    "titleEn": "Leaving details for a lost phone",
+    "roles": "a passenger and a lost-property clerk",
+    "place": "at a metro information desk",
+    "goal": "Describe a missing phone and arrange how to hear back.",
+    "obstacle": "Several phones have similar cases and the passenger cannot receive a call on the missing device.",
+    "register": "lost-property report",
+    "grammar": [
+      "relative clauses",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-068",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "拨急救电话说明位置",
+    "titleEn": "Describing the location to a dispatcher",
+    "roles": "a caller and an emergency dispatcher",
+    "place": "at a busy pedestrian crossing",
+    "goal": "Communicate the location and what the caller can see.",
+    "obstacle": "One person has collapsed and the shopping centre has two entrances with the same street name.",
+    "register": "short factual phone exchange",
+    "grammar": [
+      "present continuous",
+      "prepositions of place"
+    ]
+  },
+  {
+    "id": "S-069",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "停电后询问物业进展",
+    "titleEn": "Which buildings have lost power?",
+    "roles": "residents and the building manager",
+    "place": "in a residents' group chat",
+    "goal": "Ask which buildings are affected and when the next update is due.",
+    "obstacle": "The corridor lights are on in one block but the flats are dark.",
+    "register": "neighbourhood message thread",
+    "grammar": [
+      "present perfect",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-070",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "社区发布台风预警通知",
+    "titleEn": "Getting the storm notice to every floor",
+    "roles": "a community volunteer and residents",
+    "place": "on a noticeboard in an apartment lobby",
+    "goal": "Relay the community's storm notice about windows and water supplies.",
+    "obstacle": "Several residents missed the first message and the courtyard meeting has been moved inside.",
+    "register": "concise public notice",
+    "grammar": [
+      "imperatives",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-071",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "演练时临时改走另一条路线",
+    "titleEn": "A changed route for the fire drill",
+    "roles": "a teacher and a class",
+    "place": "in a school corridor during a scheduled drill",
+    "goal": "Explain the marked route and the class meeting point.",
+    "obstacle": "Maintenance has closed the usual practice exit and two groups share the corridor.",
+    "register": "calm classroom instructions",
+    "grammar": [
+      "imperatives",
+      "sequence adverbs"
+    ]
+  },
+  {
+    "id": "S-072",
+    "category": "public",
+    "scene": "life",
+    "titleZh": "说明路口事故的位置",
+    "titleEn": "Which side of the crossing?",
+    "roles": "a witness and a police dispatcher",
+    "place": "on a call from a junction",
+    "goal": "Describe where a traffic collision happened and what the witness observed.",
+    "obstacle": "The caller sees two vehicles but cannot tell whether anyone is hurt.",
+    "register": "factual incident report",
+    "grammar": [
+      "past simple",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-073",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "等朋友一小时后怎么开口",
+    "titleEn": "An hour at the wrong entrance",
+    "roles": "two friends meeting after work",
+    "place": "outside a cinema",
+    "goal": "Explain the frustration of waiting and agree how to meet next time.",
+    "obstacle": "Each friend waited by a different entrance and thought the other was late.",
+    "register": "honest but tactful dialogue",
+    "grammar": [
+      "present perfect",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-074",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "私下谈清工作成果的署名",
+    "titleEn": "A missing name on a presentation",
+    "roles": "two colleagues who worked on an idea together",
+    "place": "in a quiet office after a presentation",
+    "goal": "Ask for a fair acknowledgement of their shared work.",
+    "obstacle": "A presenter used a colleague's example and the audience credited just one person.",
+    "register": "private workplace conversation",
+    "grammar": [
+      "past simple",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-075",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "回复消息太慢引起争执",
+    "titleEn": "A reply that came hours later",
+    "roles": "partners who made evening plans",
+    "place": "on a call after work",
+    "goal": "Explain a delayed reply and apologise for the uncertainty.",
+    "obstacle": "One phone was in a locker while the other partner was waiting to book tickets.",
+    "register": "personal apology",
+    "grammar": [
+      "past continuous",
+      "present perfect"
+    ]
+  },
+  {
+    "id": "S-076",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "半夜的狗叫声从哪来",
+    "titleEn": "Whose dog was barking?",
+    "roles": "neighbours who live on the same landing",
+    "place": "at an apartment door",
+    "goal": "Clear up a misunderstanding about noise without escalating it.",
+    "obstacle": "A neighbour heard barking through the wall while the other resident's dog was away.",
+    "register": "tactful explanation",
+    "grammar": [
+      "past simple",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-077",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "和父母谈自己的婚姻计划",
+    "titleEn": "Choosing when to make a big decision",
+    "roles": "an adult child and their parents",
+    "place": "during a family meal",
+    "goal": "Explain personal plans and respond gently to questions about marriage.",
+    "obstacle": "The parents have already suggested a date to relatives without checking first.",
+    "register": "respectful family conversation",
+    "grammar": [
+      "future forms",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-078",
+    "category": "relationships",
+    "scene": "life",
+    "titleZh": "提醒朋友约定还款时间",
+    "titleEn": "A reminder before the rent is due",
+    "roles": "two friends who agreed on a small loan",
+    "place": "in a private text exchange",
+    "goal": "Ask about repayment and agree on a date.",
+    "obstacle": "One friend thought payday meant this Friday and the other meant next Friday.",
+    "register": "tactful private message",
+    "grammar": [
+      "present perfect",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-079",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "看过那部电影后另约一场",
+    "titleEn": "Choosing a film neither friend has seen",
+    "roles": "two friends planning an evening out",
+    "place": "in a cinema listings chat",
+    "goal": "Suggest another film without spoiling the first one.",
+    "obstacle": "One friend has already seen the original choice and the later showing ends after the last bus.",
+    "register": "friendly text exchange",
+    "grammar": [
+      "present perfect",
+      "comparatives"
+    ]
+  },
+  {
+    "id": "S-080",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "健身器械能轮流用吗",
+    "titleEn": "Sharing a machine between sets",
+    "roles": "two gym members",
+    "place": "beside a rowing machine",
+    "goal": "Find out whether they can take turns.",
+    "obstacle": "A towel is on the seat but its owner is stretching nearby between sets.",
+    "register": "polite spoken request",
+    "grammar": [
+      "indirect questions",
+      "modal verbs"
+    ]
+  },
+  {
+    "id": "S-081",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "徒步时找回原路",
+    "titleEn": "The fork with two similar trails",
+    "roles": "friends on a day hike",
+    "place": "at a fork in a woodland path",
+    "goal": "Agree on how to retrace the part of the route they know.",
+    "obstacle": "The marker is faded and their map shows two paths beside the same stream.",
+    "register": "group discussion",
+    "grammar": [
+      "first conditional",
+      "imperatives"
+    ]
+  },
+  {
+    "id": "S-082",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "演唱会售罄后商量买票",
+    "titleEn": "A sold-out show and a resale offer",
+    "roles": "two concertgoers",
+    "place": "in a message thread before a show",
+    "goal": "Decide whether a resale offer suits them.",
+    "obstacle": "The seats are in different rows and one ticket does not show an entrance number.",
+    "register": "informal comparison",
+    "grammar": [
+      "passive voice",
+      "conditionals"
+    ]
+  },
+  {
+    "id": "S-083",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "一起找出蛋糕没发起来的原因",
+    "titleEn": "Why the cake stayed flat",
+    "roles": "a beginner baker and a friend",
+    "place": "in a kitchen after baking",
+    "goal": "Reconstruct the steps and find what changed.",
+    "obstacle": "The baker remembers mixing the ingredients but cannot remember when the oven went on.",
+    "register": "casual troubleshooting conversation",
+    "grammar": [
+      "past simple",
+      "reason clauses"
+    ]
+  },
+  {
+    "id": "S-084",
+    "category": "leisure",
+    "scene": "life",
+    "titleZh": "队友离开后要不要举报",
+    "titleEn": "Was the teammate actually away?",
+    "roles": "friends who play online together",
+    "place": "in a voice chat after a match",
+    "goal": "Decide how to respond when a teammate stopped playing.",
+    "obstacle": "One friend saw an idle character and another saw a disconnection notice.",
+    "register": "informal group discussion",
+    "grammar": [
+      "past continuous",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-085",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "提醒居民把厨余放对桶",
+    "titleEn": "Two bins with similar lids",
+    "roles": "a recycling volunteer and a resident",
+    "place": "at a shared bin station",
+    "goal": "Help the resident put food scraps in the correct bin.",
+    "obstacle": "The lids look alike and a faded sticker points to the wrong opening.",
+    "register": "friendly public reminder",
+    "grammar": [
+      "imperatives",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-086",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "志愿服务班次怎么选",
+    "titleEn": "Choosing a volunteer shift",
+    "roles": "a volunteer coordinator and new recruits",
+    "place": "at a community induction",
+    "goal": "Explain the duties and times of the first volunteer shift.",
+    "obstacle": "Two roles start at the same time but only one includes outdoor work.",
+    "register": "short briefing and questions",
+    "grammar": [
+      "future forms",
+      "relative clauses"
+    ]
+  },
+  {
+    "id": "S-087",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "协调楼下餐馆的油烟问题",
+    "titleEn": "A restaurant vent below the flats",
+    "roles": "residents, a restaurant owner and a mediator",
+    "place": "at a community meeting",
+    "goal": "Agree on when to check the source of a cooking smell.",
+    "obstacle": "The smell reaches the flats at night but earlier inspections happened before dinner.",
+    "register": "mediated discussion",
+    "grammar": [
+      "present perfect",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-088",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "旧衣捐赠的收件标准",
+    "titleEn": "Which clothes can be donated?",
+    "roles": "a donation volunteer and a donor",
+    "place": "at a neighbourhood clothes collection",
+    "goal": "Explain which items the collection can accept.",
+    "obstacle": "Some coats have small tears and the donor thought all textiles went into one box.",
+    "register": "spoken guidance",
+    "grammar": [
+      "passive voice",
+      "conditionals"
+    ]
+  },
+  {
+    "id": "S-089",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "植树活动临时分工",
+    "titleEn": "A planting team with too few spades",
+    "roles": "volunteers and a park coordinator",
+    "place": "at a community planting day",
+    "goal": "Divide digging and watering tasks so every team can start.",
+    "obstacle": "Only two spades arrived and the water tap is across the park.",
+    "register": "outdoor team briefing",
+    "grammar": [
+      "present continuous",
+      "imperatives"
+    ]
+  },
+  {
+    "id": "S-090",
+    "category": "community",
+    "scene": "life",
+    "titleZh": "救助站招募寄养家庭",
+    "titleEn": "Matching a foster home to a cat",
+    "roles": "a rescue volunteer and a potential foster carer",
+    "place": "at an animal shelter",
+    "goal": "Ask about the carer's experience and home routine.",
+    "obstacle": "The cat has lived indoors and the carer already looks after another animal.",
+    "register": "friendly screening interview",
+    "grammar": [
+      "present perfect",
+      "indirect questions"
+    ]
+  },
+  {
+    "id": "S-091",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "限时任务里的最后一件材料",
+    "titleEn": "The last item before the timer ends",
+    "roles": "two players sharing a crafting quest",
+    "place": "at a virtual workshop",
+    "goal": "Finish a shared upgrade before the event timer runs out.",
+    "obstacle": "Each player has part of the recipe and neither can see the other's storage.",
+    "register": "short team chat",
+    "grammar": [
+      "present perfect",
+      "first conditional"
+    ]
+  },
+  {
+    "id": "S-092",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "集合点标在了不同地图层",
+    "titleEn": "Two markers on different floors",
+    "roles": "a new player and a team guide",
+    "place": "in a multiplayer puzzle level",
+    "goal": "Meet at the same marked doorway.",
+    "obstacle": "Both maps show the same marker, but one avatar is on the floor below.",
+    "register": "voice-chat directions",
+    "grammar": [
+      "prepositions of place",
+      "present continuous"
+    ]
+  },
+  {
+    "id": "S-093",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "组队活动跨了两个时区",
+    "titleEn": "Is the guild event tonight or tomorrow?",
+    "roles": "a guild organiser and two members",
+    "place": "on the guild noticeboard",
+    "goal": "Publish a start time that everyone can interpret.",
+    "obstacle": "The server resets at midnight while members' local calendars show different dates.",
+    "register": "written event announcement",
+    "grammar": [
+      "future arrangements",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-094",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "一扇需要两人合作的门",
+    "titleEn": "Two switches, one door",
+    "roles": "a pair of puzzle-game partners",
+    "place": "in a cooperative escape room",
+    "goal": "Coordinate pressing two switches together.",
+    "obstacle": "One partner can see the light and only the other can hear the countdown.",
+    "register": "concise spoken instructions",
+    "grammar": [
+      "imperatives",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-095",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "补丁上线后说明规则变化",
+    "titleEn": "A familiar ability works differently",
+    "roles": "an experienced player and a returning teammate",
+    "place": "in the practice lobby after an update",
+    "goal": "Explain when a shared ability can now be used.",
+    "obstacle": "The returning player remembers a shorter cooldown and has an outdated tip sheet.",
+    "register": "informal explanation",
+    "grammar": [
+      "used to",
+      "comparatives"
+    ]
+  },
+  {
+    "id": "S-096",
+    "category": "gaming",
+    "scene": "gaming",
+    "titleZh": "解释回放里没看懂的选择",
+    "titleEn": "What the replay does not show",
+    "roles": "a team captain and a player",
+    "place": "in a post-match replay review",
+    "goal": "Explain why the player switched objectives near the end.",
+    "obstacle": "The replay shows their movement but leaves out a teammate's voice call.",
+    "register": "reflective team discussion",
+    "grammar": [
+      "past continuous",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-097",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "给两封港口旧信排先后",
+    "titleEn": "Which harbour letter came first?",
+    "roles": "an archivist and a visiting student",
+    "place": "in a port archive",
+    "goal": "Put two merchants' letters in chronological order.",
+    "obstacle": "One letter has lost its date, but both describe the same ship arriving and unloading.",
+    "register": "quiet research discussion",
+    "grammar": [
+      "past perfect",
+      "time clauses"
+    ]
+  },
+  {
+    "id": "S-098",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "展签该写哪一天",
+    "titleEn": "Two dates for a bridge opening",
+    "roles": "a museum curator and an exhibition editor",
+    "place": "at a local history museum",
+    "goal": "Write a clear label for an old bridge photograph.",
+    "obstacle": "A newspaper dates the ceremony to spring while a ledger records the first crossing in winter.",
+    "register": "editorial email",
+    "grammar": [
+      "past simple",
+      "passive voice"
+    ]
+  },
+  {
+    "id": "S-099",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "账本中的修道院日常",
+    "titleEn": "Reconstructing a day from an old ledger",
+    "roles": "a history teacher and a class",
+    "place": "in a classroom with a copy of a medieval ledger",
+    "goal": "Infer what people regularly did at a monastery.",
+    "obstacle": "The ledger lists repeated deliveries but omits the workers' names.",
+    "register": "guided classroom discussion",
+    "grammar": [
+      "used to",
+      "adverbs of frequency"
+    ]
+  },
+  {
+    "id": "S-100",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "两张地图上的河道不同",
+    "titleEn": "A river that changed course",
+    "roles": "an exhibition guide and a visitor",
+    "place": "beside two historic maps in a gallery",
+    "goal": "Compare the streets on opposite sides of an old river.",
+    "obstacle": "One map predates a flood and the old ferry crossing appears inland on the other.",
+    "register": "museum question and answer",
+    "grammar": [
+      "comparatives",
+      "relative clauses"
+    ]
+  },
+  {
+    "id": "S-101",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "旧报纸为何先印了两个版本",
+    "titleEn": "Two editions of one old newspaper",
+    "roles": "a printer's apprentice and an editor",
+    "place": "in a historical printing workshop",
+    "goal": "Explain why the evening edition needs a correction.",
+    "obstacle": "A messenger brought a corrected sailing time after the first sheets were printed.",
+    "register": "workshop dialogue in a historical setting",
+    "grammar": [
+      "past perfect",
+      "reported speech"
+    ]
+  },
+  {
+    "id": "S-102",
+    "category": "history",
+    "scene": "history",
+    "titleZh": "为旧车站保存两种口述回忆",
+    "titleEn": "Remembering the old station",
+    "roles": "an oral historian and a retired railway worker",
+    "place": "during a recorded local history interview",
+    "goal": "Describe how the station operated before it was rebuilt.",
+    "obstacle": "The interviewee remembers the platform numbers differently from a handwritten timetable.",
+    "register": "oral history interview",
+    "grammar": [
+      "used to",
+      "past simple"
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+name: grammar-backend-production
+x-backend: &backend
+  image: grammar-backend:production
+  build: .
+  env_file:
+    - .env
+  environment:
+    API_ADDR: :8080
+    DATA_ROOT: /app
+  init: true
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  networks:
+    - production
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+services:
+  migrate:
+    <<: *backend
+    command: ["migrate"]
+    restart: "no"
+    profiles: ["tools"]
+  api:
+    <<: *backend
+    command: ["serve"]
+    restart: unless-stopped
+    stop_grace_period: 130s
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      production:
+        aliases:
+          - grammar-api
+    healthcheck:
+      test: ["CMD", "/app/grammar", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+  cleanup:
+    <<: *backend
+    command: ["worker"]
+    restart: unless-stopped
+    stop_grace_period: 130s
+    depends_on:
+      api:
+        condition: service_healthy
+networks:
+  production:
+    external: true
+    name: grammar-production
