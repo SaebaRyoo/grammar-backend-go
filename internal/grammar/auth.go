@@ -331,6 +331,9 @@ func (a *Auth) authenticate(ctx context.Context, scope sessionScope, action, ema
 	}
 	if scope == learnerSession && validOpaqueToken(guest) {
 		accountOwner, guestOwner := "user:"+user.ID, "guest:"+tokenHash(guest)
+		if _, err = tx.ExecContext(ctx, "UPDATE expression_practices SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE billing_quotes SET owner_key=$1,user_id=$2 WHERE owner_key=$3", accountOwner, user.ID, guestOwner); err != nil {
 			return User{}, "", time.Time{}, err
 		}

@@ -1,0 +1,65 @@
+package grammar
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+// Existing generation fixtures describe grammar answers. Supply a separate,
+// explicit passing review while keeping their generation-call counters scoped.
+// Review failure and repair scenarios use their own servers below.
+func aiTestServer(t *testing.T, handler http.Handler) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		var body struct {
+			Messages []struct{ Content string }
+		}
+		_ = json.Unmarshal(raw, &body)
+		if len(body.Messages) == 2 && body.Messages[0].Content == questionReviewPrompt {
+			var data struct{ Questions []reviewQuestion }
+			if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil {
+				t.Error(err)
+				return
+			}
+			reviews := make([]questionReview, 0, len(data.Questions))
+			for _, question := range data.Questions {
+				review := questionReview{Index: answerIndex(question.Index), ExplanationConsistent: boolPointer(true), LessonMatches: boolPointer(true)}
+				for index := range question.Options {
+					verdict := "invalid"
+					if index == 0 {
+						verdict = "valid"
+					}
+					review.Options = append(review.Options, reviewVerdict{Index: answerIndex(index), Verdict: verdict, Reason: "Fixture verdict for this option."})
+				}
+				reviews = append(reviews, review)
+			}
+			writeReviewAI(t, w, reviews)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+}
+
+func boolPointer(value bool) *bool { return &value }
+
+func writeReviewAI(t *testing.T, w http.ResponseWriter, reviews []questionReview) {
+	t.Helper()
+	content, err := json.Marshal(map[string]any{"reviews": reviews})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(content)}}},
+		"usage":   map[string]int{"prompt_tokens": 100, "completion_tokens": 10},
+	})
+}

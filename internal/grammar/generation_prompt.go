@@ -37,6 +37,7 @@ QUESTION DESIGN
 - Do not reveal the answer in the question text or include an extra completed-answer field.
 - Explain why the answer fits this specific sentence, and briefly explain the relevant distractor error. Give the explanation in English followed by concise Chinese. Do not merely repeat a generic tense definition.
 - Verify the completed sentence, every distractor, the answer index and the rule/section mapping before output.
+- Draft a correct complete sentence FIRST. Choose the target span to blank only after checking its word order and meaning. Reinserting the answer into the exact blank must restore that sentence. Evaluate all four completed alternatives in the same context, including accepted differences of register. Every claim in the explanation must describe the actual displayed sentence.
 
 INTERACTIVE SENTENCE STRUCTURE
 - Every question needs structure annotations that learners can inspect WHILE answering.

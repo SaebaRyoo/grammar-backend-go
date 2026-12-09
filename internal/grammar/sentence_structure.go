@@ -81,8 +81,11 @@ func validateSentenceParts(text string, parts []SentencePart) error {
 		annotated = annotated || part.Role != "other" || part.Kind != ""
 		source.WriteString(part.Text)
 	}
-	if source.String() != text || !annotated {
-		return fmt.Errorf("structure parts must reconstruct the original text exactly and identify a constituent")
+	if source.String() != text {
+		return fmt.Errorf("structure parts must reconstruct the original text exactly, including spaces and punctuation")
+	}
+	if !annotated {
+		return fmt.Errorf("structure parts must identify at least one constituent")
 	}
 	if strings.Contains(text, "___") {
 		intact := false

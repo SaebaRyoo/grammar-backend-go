@@ -9,6 +9,7 @@ import (
 )
 
 type billingScopeKey struct{}
+type modelPurposeKey struct{}
 type billingScope struct {
 	store            *Store
 	runID, sessionID string
@@ -80,20 +81,36 @@ func recordModelAttempt(ctx context.Context, provider, model string, attempt, st
 	}
 	prompt, cached, output, cost := tokenUsageCost(usage, scope.price, model)
 	id := NewID()
+	purpose, _ := ctx.Value(modelPurposeKey{}).(string)
+	if purpose == "" {
+		purpose = "generation"
+	}
 	var costPriceID *string
 	if scope.price.ID != "" {
 		costPriceID = &scope.price.ID
 	}
 	save, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, err := scope.store.DB.ExecContext(save, `INSERT INTO billing_usage(id,run_id,session_id,start_position,provider,model,attempt,prompt_tokens,cached_tokens,output_tokens,currency,cost_micros,outcome,http_status,finish_reason,cost_price_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT(id) DO NOTHING`,
-		id, scope.runID, scope.sessionID, scope.start, provider, model, attempt, prompt, cached, output, scope.price.Currency, cost, outcome, status, finish, costPriceID)
+	_, err := scope.store.DB.ExecContext(save, `INSERT INTO billing_usage(id,run_id,session_id,start_position,provider,model,attempt,prompt_tokens,cached_tokens,output_tokens,currency,cost_micros,outcome,http_status,finish_reason,cost_price_id,purpose)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT(id) DO NOTHING`,
+		id, scope.runID, scope.sessionID, scope.start, provider, model, attempt, prompt, cached, output, scope.price.Currency, cost, outcome, status, finish, costPriceID, purpose)
 	if err != nil {
 		log.Error().Err(err).Str("attempt_id", id).Msg("Unable to persist AI usage")
 		return ""
 	}
 	return id
+}
+
+func rejectModelAttempt(ctx context.Context, id, reason string) {
+	scope, ok := ctx.Value(billingScopeKey{}).(billingScope)
+	if !ok || id == "" {
+		return
+	}
+	save, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := scope.store.DB.ExecContext(save, "UPDATE billing_usage SET validation_error=$2 WHERE id=$1", id, reason); err != nil {
+		log.Error().Err(err).Str("attempt_id", id).Msg("Unable to record AI validation failure")
+	}
 }
 func acceptModelAttempt(ctx context.Context, id string) {
 	scope, ok := ctx.Value(billingScopeKey{}).(billingScope)

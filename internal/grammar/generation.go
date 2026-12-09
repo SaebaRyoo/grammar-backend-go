@@ -1,15 +1,12 @@
 package grammar
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/rs/zerolog/log"
@@ -139,13 +136,14 @@ type generationRule struct {
 	Sections []generationSection `json:"sections"`
 }
 type wireQuestion struct {
-	RuleID      int                `json:"ruleId"`
-	SectionID   string             `json:"sectionId"`
-	Sentence    string             `json:"sentence"`
-	Options     []string           `json:"options"`
-	Answer      *int               `json:"answer"`
-	Explanation string             `json:"explanation"`
-	Structure   *SentenceStructure `json:"structure"`
+	QuestionIndex *int               `json:"questionIndex,omitempty"`
+	RuleID        int                `json:"ruleId"`
+	SectionID     string             `json:"sectionId"`
+	Sentence      string             `json:"sentence"`
+	Options       []string           `json:"options"`
+	Answer        *int               `json:"answer"`
+	Explanation   string             `json:"explanation"`
+	Structure     *SentenceStructure `json:"structure"`
 }
 
 var scenarioDescriptions = map[string]string{
@@ -173,29 +171,9 @@ func selectedSections(input TrainingInput, rule Rule) []generationSection {
 	return result
 }
 func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, previous []Exercise) ([]Exercise, error) {
-	key, base, model := g.Config.DeepSeekKey, g.Config.DeepSeekBase, g.Config.DeepSeekModel
-	if input.Provider == "openai" {
-		key, base, model = g.Config.OpenAIKey, g.Config.OpenAIBase, g.Config.OpenAIModel
-	}
-	if input.Provider != "deepseek" && input.Provider != "openai" {
-		return nil, generationFailure(400, "Choose a supported AI provider.")
-	}
-	if key == "" {
-		return nil, generationFailure(503, "The selected AI provider is not configured. Add its API key or choose the question bank.")
-	}
-	if base == "" {
-		if input.Provider == "deepseek" {
-			base = "https://api.deepseek.com"
-		} else {
-			base = "https://api.openai.com/v1"
-		}
-	}
-	if model == "" {
-		if input.Provider == "deepseek" {
-			model = "deepseek-flash"
-		} else {
-			model = "gpt-4.1-mini"
-		}
+	endpoint, err := g.endpoint(input.Provider)
+	if err != nil {
+		return nil, err
 	}
 	lessons := []generationRule{}
 	rulesByID := map[int]generationRule{}
@@ -225,113 +203,93 @@ func (g *Generator) generateBatch(ctx context.Context, input TrainingInput, prev
 	if err != nil {
 		return nil, err
 	}
-	client := g.Client
-	if client == nil {
-		client = &http.Client{Timeout: 95 * time.Second}
-	}
 	lastError := "The model did not return a valid exercise set."
-	for attempt := 0; attempt < 2; attempt++ {
+	var candidates []wireQuestion
+	var issues []reviewIssue
+	for attempt := 1; attempt <= 2; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		data := map[string]any{"scenario": scenario, "scenarioPlan": scenarioPlan, "lessons": lessons, "questionAllocation": input.Allocation, "previousExamplesToAvoid": examples}
-		if attempt > 0 {
+		count := input.Count
+		prompt := generationPrompt(count)
+		if len(issues) > 0 {
+			count = len(issues)
+			data = repairGenerationData(scenario, scenarioPlan, lessons, candidates, issues, examples)
+			prompt = generationPrompt(count) + repairGenerationInstructions
+		} else if attempt > 1 {
 			data["validationReminder"] = lastError
 		}
-		userJSON, _ := json.Marshal(data)
-		body := map[string]any{"model": model, "messages": []map[string]string{{"role": "system", "content": generationPrompt(input.Count)}, {"role": "user", "content": string(userJSON)}}, "response_format": map[string]string{"type": "json_object"}, "max_tokens": min(16000, 1200+input.Count*1500)}
-		if input.Provider == "deepseek" {
-			body["thinking"] = map[string]string{"type": "disabled"}
-		}
-		payload, _ := json.Marshal(body)
-		accountingCtx := modelAttemptContext(ctx, input.Provider, model)
-		requestCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
-		req, err := http.NewRequestWithContext(requestCtx, http.MethodPost, strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(payload))
+		reply, err := g.callModel(ctx, endpoint, modelRequest{
+			purpose: "generation", attempt: attempt, prompt: prompt,
+			data: data, tokens: min(16000, 1200+count*1500),
+		})
 		if err != nil {
-			cancel()
-			return nil, generationFailure(503, "The AI provider URL is invalid.")
-		}
-		req.Header.Set("Authorization", "Bearer "+key)
-		req.Header.Set("Content-Type", "application/json")
-		response, err := client.Do(req)
-		if err != nil {
-			cancel()
-			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, 0, "network_error", "", nil)
-			lastError = "The AI request failed or timed out."
-			log.Warn().Str("provider", input.Provider).Int("attempt", attempt+1).Msg("AI batch request failed")
-			continue
-		}
-		raw, readErr := io.ReadAll(io.LimitReader(response.Body, 2*1024*1024+1))
-		response.Body.Close()
-		cancel()
-		if response.StatusCode < 200 || response.StatusCode >= 300 {
-			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "http_error", "", nil)
-			log.Warn().Int("status", response.StatusCode).Str("provider", input.Provider).Msg("AI provider rejected request")
-			return nil, generationFailure(502, "The AI provider rejected the request. Check its key, model and quota, or switch provider.")
-		}
-		if readErr != nil || len(raw) > 2*1024*1024 {
-			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", "", nil)
-			lastError = "The model response was incomplete or too large."
-			continue
-		}
-		var result struct {
-			Choices []struct {
-				Message struct {
-					Content string `json:"content"`
-				} `json:"message"`
-				FinishReason string `json:"finish_reason"`
-			} `json:"choices"`
-			Usage json.RawMessage `json:"usage"`
-		}
-		if err = json.Unmarshal(raw, &result); err != nil || len(result.Choices) == 0 {
-			recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", "", result.Usage)
-			lastError = "The model returned no exercise content."
-			continue
-		}
-		usageID := recordModelAttempt(accountingCtx, input.Provider, model, attempt+1, response.StatusCode, "invalid", result.Choices[0].FinishReason, result.Usage)
-		event := log.Info().Str("provider", input.Provider).Int("attempt", attempt+1).Int("count", input.Count).Str("finish_reason", result.Choices[0].FinishReason)
-		if len(result.Usage) > 0 {
-			var usage struct {
-				Prompt     int `json:"prompt_tokens"`
-				Completion int `json:"completion_tokens"`
-				Total      int `json:"total_tokens"`
+			if !retryableModelError(err) {
+				return nil, err
 			}
-			if json.Unmarshal(result.Usage, &usage) == nil {
-				event.Int("prompt_tokens", usage.Prompt).Int("completion_tokens", usage.Completion).Int("total_tokens", usage.Total)
-			}
-		}
-		event.Msg("AI generation response")
-		if result.Choices[0].FinishReason == "length" {
-			lastError = "AI output was truncated at the token limit. Keep explanations concise."
+			lastError = err.Error()
 			continue
-		}
-		text := strings.TrimSpace(result.Choices[0].Message.Content)
-		if strings.HasPrefix(text, "```") {
-			text = strings.TrimPrefix(text, "```json")
-			text = strings.TrimPrefix(text, "```")
-			text = strings.TrimSuffix(strings.TrimSpace(text), "```")
 		}
 		var output struct {
 			Questions []wireQuestion `json:"questions"`
 		}
-		if err = json.Unmarshal([]byte(text), &output); err != nil {
+		if err := json.Unmarshal([]byte(reply.text), &output); err != nil {
 			lastError = "Return valid JSON with a questions array."
+			rejectModelAttempt(ctx, reply.usageID, lastError)
 			continue
 		}
-		questions, validationErr := validateGeneratedQuestions(output.Questions, input, rulesByID, previous)
+		indices := make([]int, input.Count)
+		for i := range indices {
+			indices[i] = i
+		}
+		if len(issues) > 0 {
+			merged, err := mergeQuestionRepairs(candidates, output.Questions, issues)
+			if err != nil {
+				lastError = err.Error()
+				rejectModelAttempt(ctx, reply.usageID, lastError)
+				continue
+			}
+			candidates = merged
+			indices = indices[:0]
+			for _, issue := range issues {
+				indices = append(indices, issue.Index)
+			}
+		} else {
+			candidates = output.Questions
+		}
+		questions, validationErr := validateGeneratedQuestions(candidates, input, rulesByID, previous)
 		if validationErr != nil {
 			lastError = validationErr.Error()
-			log.Warn().Str("provider", input.Provider).Int("attempt", attempt+1).Str("reason", lastError).Msg("AI batch validation failure")
+			rejectModelAttempt(ctx, reply.usageID, lastError)
+			log.Warn().Str("provider", input.Provider).Int("attempt", attempt).Str("reason", lastError).Msg("AI batch validation failure")
+			continue
+		}
+		issues, err = g.reviewQuestions(ctx, endpoint, lessons, questions, indices)
+		if err != nil {
+			rejectModelAttempt(ctx, reply.usageID, "Content review could not be completed.")
+			return nil, err
+		}
+		if len(issues) > 0 {
+			lastError = "The content reviewer rejected one or more exercises."
+			details, _ := json.Marshal(issues)
+			rejectModelAttempt(ctx, reply.usageID, string(details))
+			if len(issues) < len(indices) {
+				acceptModelAttempt(ctx, reply.usageID)
+			}
+			log.Warn().Str("provider", input.Provider).Int("attempt", attempt).Int("batch_start", len(previous)).Int("rejected", len(issues)).Msg("AI exercise content rejected")
 			continue
 		}
 		for i := range questions {
 			questions[i].ID = NewID()
 		}
-		acceptModelAttempt(accountingCtx, usageID)
+		acceptModelAttempt(ctx, reply.usageID)
 		return questions, nil
 	}
-	return nil, generationFailure(502, "The model returned an incomplete or invalid exercise set. Please try again, switch provider, or use the question bank.")
+	log.Error().Str("provider", input.Provider).Int("batch_start", len(previous)).Str("reason", lastError).Msg("AI batch generation exhausted")
+	return nil, generationFailure(502, "The model could not produce an exercise set that passed content review. Please try again or switch provider.")
 }
+
 func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesByID map[int]generationRule, previous []Exercise) ([]Exercise, error) {
 	if len(raw) != input.Count {
 		return nil, fmt.Errorf("exactly %d questions are required", input.Count)
@@ -371,6 +329,9 @@ func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesBy
 		if !strings.Contains(q.Sentence, "___") && !selectionInstruction.MatchString(q.Sentence) {
 			return nil, fmt.Errorf("each sentence needs a ___ blank or an explicit sentence-selection instruction")
 		}
+		if strings.Count(q.Sentence, "___") > 1 {
+			return nil, fmt.Errorf("a fill-in question must contain exactly one ___ blank")
+		}
 		norm := strings.ToLower(strings.TrimSpace(q.Sentence))
 		if seen[norm] {
 			return nil, fmt.Errorf("all questions must be distinct")
@@ -378,10 +339,6 @@ func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesBy
 		seen[norm] = true
 		counts[q.RuleID]++
 		question := Exercise{RuleID: q.RuleID, SectionID: q.SectionID, Sentence: q.Sentence, Options: q.Options, Answer: *q.Answer, Explanation: q.Explanation, Structure: q.Structure}
-		normalizeStructureSeparators(question.Structure)
-		if err := validateSentenceStructure(question); err != nil {
-			return nil, fmt.Errorf("question %d: %w", index+1, err)
-		}
 		questions = append(questions, question)
 	}
 	if err := assertExerciseDiversity(append(append([]Exercise{}, previous...), questions...)); err != nil {
@@ -390,6 +347,21 @@ func validateGeneratedQuestions(raw []wireQuestion, input TrainingInput, rulesBy
 	for _, item := range input.Allocation {
 		if counts[item.RuleID] != item.Count {
 			return nil, fmt.Errorf("follow questionAllocation exactly for each selected rule")
+		}
+	}
+	// Structure is an optional reading aid. Keep the validated exercise usable
+	// when its annotations cannot safely quote the source.
+	for index := range questions {
+		question := &questions[index]
+		normalizeStructureSeparators(question.Structure)
+		if err := validateSentenceStructure(*question); err != nil {
+			log.Warn().
+				Str("provider", input.Provider).
+				Int("batch_start", len(previous)).
+				Int("question", index+1).
+				Str("reason", err.Error()).
+				Msg("AI structure annotation omitted")
+			question.Structure = nil
 		}
 	}
 	return questions, nil

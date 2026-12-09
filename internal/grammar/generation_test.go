@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -54,7 +53,7 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 	for _, provider := range []string{"deepseek", "openai"} {
 		t.Run(provider, func(t *testing.T) {
 			calls := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
 				if r.URL.Path != "/chat/completions" {
 					t.Errorf("path %s", r.URL.Path)
@@ -112,7 +111,7 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 }
 func TestAIOnlyRetriesFailedBatch(t *testing.T) {
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		var body struct {
 			Messages []struct {
@@ -155,7 +154,7 @@ func TestAIOnlyRetriesFailedBatch(t *testing.T) {
 }
 func TestAIRejectsInvalidOutputWithoutBankFallback(t *testing.T) {
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; writeAI(t, w, []wireQuestion{}) }))
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; writeAI(t, w, []wireQuestion{}) }))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	if _, err := g.Generate(context.Background(), generationFixtureInput()); err == nil {

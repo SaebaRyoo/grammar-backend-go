@@ -58,7 +58,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	examples := incrementalExamples()
 	selected := []string{"work", "custom", "life"}
 	const customScene = "Marine conservation research"
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := calls.Add(1)
 		var body struct {
 			Messages []struct {

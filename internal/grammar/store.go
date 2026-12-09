@@ -380,6 +380,10 @@ func (s *Store) Cleanup(ctx context.Context, batchSize, maxBatches int, dryRun b
 		return result, fmt.Errorf("run database migrations before cleaning up training questions")
 	}
 	cutoff := time.Now().UTC()
+	result.Expressions, err = s.cleanupExpressions(ctx, cutoff, batchSize, maxBatches, dryRun)
+	if err != nil {
+		return result, err
+	}
 	if dryRun {
 		err = s.orm().QueryRowContext(ctx, `SELECT COUNT(*)::int,COALESCE(SUM((SELECT COUNT(*) FROM training_questions q WHERE q.session_id=s.id)),0)::int FROM training_sessions s WHERE s.expires_at<=$1 AND s.purged_at IS NULL`, cutoff).Scan(&result.Sessions, &result.Questions)
 		return result, err

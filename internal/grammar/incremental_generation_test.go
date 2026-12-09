@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -45,7 +44,7 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	}
 	calls := 0
 	examples := incrementalExamples()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Messages []struct {
 				Content string `json:"content"`
@@ -150,7 +149,7 @@ func TestIncrementalNextRetriesOnlyThePendingShortBatch(t *testing.T) {
 	input := generationFixtureInput()
 	input.Count = 7
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Messages []struct {
 				Content string `json:"content"`

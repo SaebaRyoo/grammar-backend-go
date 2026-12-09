@@ -14,10 +14,11 @@ type Store struct {
 	RetentionDays int
 }
 type CleanupResult struct {
-	DryRun    bool `json:"dryRun"`
-	Sessions  int  `json:"sessions"`
-	Questions int  `json:"questions"`
-	Batches   int  `json:"batches"`
+	Expressions int  `json:"expressions"`
+	DryRun      bool `json:"dryRun"`
+	Sessions    int  `json:"sessions"`
+	Questions   int  `json:"questions"`
+	Batches     int  `json:"batches"`
 }
 type APIError struct {
 	Status        int

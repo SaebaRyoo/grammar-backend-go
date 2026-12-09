@@ -246,8 +246,8 @@ func settleBillingBatch(ctx context.Context, tx ormConnection, sessionID string,
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE billing_usage SET delivered=true WHERE id=(SELECT id FROM billing_usage
-		WHERE run_id=$1 AND start_position=$2 AND outcome='accepted' ORDER BY created_at DESC,id DESC LIMIT 1)`, id, start)
+	_, err = tx.ExecContext(ctx, `UPDATE billing_usage SET delivered=true
+		WHERE run_id=$1 AND start_position=$2 AND outcome='accepted'`, id, start)
 	return err
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -69,32 +68,93 @@ func TestSentenceSelectionAnnotatesEveryOptionNeutrally(t *testing.T) {
 	}
 }
 
-func TestGenerationRetriesMisalignedStructure(t *testing.T) {
+func TestGenerationKeepsQuestionsWithoutInvalidStructure(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		part SentencePart
+	}{
+		{"different text", SentencePart{Text: "a completed answer", Role: "predicate"}},
+		{"missing constituent", SentencePart{Text: generationFixtureQuestions(0, 1)[0].Sentence, Role: "other"}},
+		{"missing word label", SentencePart{Text: generationFixtureQuestions(0, 1)[0].Sentence}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				questions := generationFixtureQuestions(0, 3)
+				questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{test.part}}
+				writeAI(t, w, questions)
+			}))
+			defer server.Close()
+			g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
+			questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
+			if err != nil || calls != 1 || len(questions) != 3 {
+				t.Fatalf("optional structure discarded valid exercises: questions=%d calls=%d error=%v", len(questions), calls, err)
+			}
+			if questions[0].Structure != nil {
+				t.Fatal("invalid structure was exposed to the learner")
+			}
+			expected := generationFixtureQuestions(0, 1)[0]
+			if questions[0].Sentence != expected.Sentence || !reflect.DeepEqual(questions[0].Options, expected.Options) || questions[0].Answer != *expected.Answer || questions[0].Explanation != expected.Explanation {
+				t.Fatal("dropping annotations changed the exercise")
+			}
+			for _, question := range questions[1:] {
+				if err := validateSentenceStructure(question); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		questions := generationFixtureQuestions(0, 3)
 		if calls == 1 {
-			questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: "a completed answer", Role: "predicate"}}}
+			writeAI(t, w, generationFixtureQuestions(0, 5))
+			return
 		}
+		questions := generationFixtureQuestions(5, 7)
+		questions[1].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[1].Sentence + " ", Role: "other", Kind: "main_clause"}}}
 		writeAI(t, w, questions)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
-	questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-	if err != nil || calls != 2 || len(questions) != 3 {
-		t.Fatalf("invalid structure was not retried: questions=%d calls=%d error=%v", len(questions), calls, err)
+	input := generationFixtureInput()
+	input.Count = 7
+	initial, err := g.GenerateInitial(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, question := range questions {
-		if err := validateSentenceStructure(question); err != nil {
-			t.Fatal(err)
-		}
+	next, err := g.GenerateNext(context.Background(), input, initial)
+	if err != nil || len(initial) != 5 || len(next) != 2 || calls != 2 {
+		t.Fatalf("refill discarded valid exercises: initial=%d next=%d calls=%d error=%v", len(initial), len(next), calls, err)
+	}
+	if next[1].Structure != nil || next[0].Structure == nil {
+		t.Fatal("only the invalid annotation should be omitted")
+	}
+}
+
+func TestInvalidQuestionsStillFailWithOptionalStructure(t *testing.T) {
+	calls := 0
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		questions := generationFixtureQuestions(0, 3)
+		questions[0].Answer = answerIndex(4)
+		questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: "misaligned", Role: "subject"}}}
+		writeAI(t, w, questions)
+	}))
+	defer server.Close()
+	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
+	if _, err := g.GenerateInitial(context.Background(), generationFixtureInput()); err == nil || calls != 2 {
+		t.Fatalf("invalid answer accepted: calls=%d error=%v", calls, err)
 	}
 }
 
 func TestGenerationNormalizesUnlabelledPunctuationWithoutRetry(t *testing.T) {
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		questions := generationFixtureQuestions(0, 3)
 		// A real provider response omitted role only on the final period. The

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 )
@@ -13,7 +12,7 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 	store, _ := integrationStore(t)
 	ctx := context.Background()
 	var calls atomic.Int32
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch calls.Add(1) {
 		case 1:
 			billingTestAI(t, w, generationFixtureQuestions(0, 5))
@@ -103,7 +102,7 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 func TestGrantCoversFutureBatchesWithoutRewritingSettledCredits(t *testing.T) {
 	store, _ := integrationStore(t)
 	ctx := context.Background()
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		billingTestAI(t, w, generationFixtureQuestions(0, 5))
 	}))
 	defer model.Close()

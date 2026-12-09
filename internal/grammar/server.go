@@ -16,16 +16,18 @@ import (
 )
 
 type Server struct {
-	refillOnce  sync.Once
-	refillSlots chan struct{}
-	Config      Config
-	Store       *Store
-	Auth        *Auth
-	Generator   *Generator
-	Content     *Content
-	contentOnce sync.Once
-	contentData map[string]json.RawMessage
-	contentErr  error
+	expressionOnce  sync.Once
+	expressionSlots chan struct{}
+	refillOnce      sync.Once
+	refillSlots     chan struct{}
+	Config          Config
+	Store           *Store
+	Auth            *Auth
+	Generator       *Generator
+	Content         *Content
+	contentOnce     sync.Once
+	contentData     map[string]json.RawMessage
+	contentErr      error
 }
 
 func LoadGenerator(config Config) (*Generator, error) {
@@ -133,6 +135,9 @@ func (s *Server) Handler() http.Handler {
 			WriteJSON(w, 200, map[string]any{"deepseek": s.Config.DeepSeekKey != "", "openai": s.Config.OpenAIKey != "", "storage": "postgresql", "bank": true})
 		}))
 		api.POST("/training", wrapHTTP(s.createTraining))
+		api.POST("/expression", wrapHTTP(s.createExpression))
+		api.GET("/expression/:id", wrapHTTP(s.getExpression))
+		api.POST("/expression/:id/feedback", wrapHTTP(s.reviewExpression))
 		api.GET("/training/:id", wrapHTTP(s.getTraining))
 		api.POST("/training/:id/answer", wrapHTTP(s.answer))
 		api.POST("/training/:id/refill", wrapHTTP(s.refillTraining))

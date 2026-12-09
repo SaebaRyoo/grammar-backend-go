@@ -105,7 +105,7 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	store, _ := integrationStore(t)
 	ctx := context.Background()
 	var calls atomic.Int32
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch calls.Add(1) {
 		case 1:
 			billingTestAI(t, w, nil)
@@ -229,8 +229,12 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	if err = store.DB.QueryRow("SELECT SUM(cost_micros),COUNT(*),COUNT(*) FILTER(WHERE delivered) FROM billing_usage WHERE session_id=$1", session.ID).Scan(&cost, &attempts, &delivered); err != nil {
 		t.Fatal(err)
 	}
-	if cost != 10500 || attempts != 3 || delivered != 2 {
+	if cost != 11300 || attempts != 5 || delivered != 4 {
 		t.Fatal("retry costs were lost or cache was double-counted", cost, attempts, delivered)
+	}
+	var reviews int
+	if err := store.DB.QueryRow("SELECT COUNT(*) FROM billing_usage WHERE session_id=$1 AND purpose='review'", session.ID).Scan(&reviews); err != nil || reviews != 2 {
+		t.Fatal("independent review usage was not recorded", reviews, err)
 	}
 	var overview struct {
 		Costs []struct {
@@ -246,7 +250,7 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	for _, item := range overview.Costs {
 		if item.Model == cfg.DeepSeekModel {
 			found = true
-			if item.Cost != 10500 || item.Unpriced != 0 {
+			if item.Cost != 11300 || item.Unpriced != 0 {
 				t.Fatal("cost report is wrong", item)
 			}
 		}
@@ -288,7 +292,7 @@ func TestTrialBillingFailureReleasesAllAndQuoteRetriesAreSerialized(t *testing.T
 	store, _ := integrationStore(t)
 	var calls atomic.Int32
 	started, release := make(chan struct{}), make(chan struct{})
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := calls.Add(1)
 		if call == 1 {
 			close(started)

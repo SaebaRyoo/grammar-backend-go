@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -56,7 +55,7 @@ func TestMixedScenarioPromptSurvivesIncrementalGeneration(t *testing.T) {
 	input.Scenes = []string{"work", "custom", "history"}
 	input.CustomScene = "Repairing a research station in orbit"
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Messages []struct {
 				Content string `json:"content"`

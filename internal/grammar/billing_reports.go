@@ -168,21 +168,23 @@ func (s *Server) adminBillingLedger(c *gin.Context) {
 }
 
 type billingUsageItem struct {
-	ID          string    `json:"id"`
-	SessionID   string    `json:"sessionId"`
-	Provider    string    `json:"provider"`
-	Model       string    `json:"model"`
-	Attempt     int       `json:"attempt"`
-	Start       int       `json:"start"`
-	Prompt      *int64    `json:"promptTokens"`
-	Cached      *int64    `json:"cachedTokens"`
-	Output      *int64    `json:"outputTokens"`
-	Currency    string    `json:"currency"`
-	Cost        *int64    `json:"costMicros"`
-	CostPriceID *string   `json:"costPriceId"`
-	Outcome     string    `json:"outcome"`
-	Delivered   bool      `json:"delivered"`
-	At          time.Time `json:"at"`
+	ID              string    `json:"id"`
+	SessionID       string    `json:"sessionId"`
+	Provider        string    `json:"provider"`
+	Model           string    `json:"model"`
+	Attempt         int       `json:"attempt"`
+	Purpose         string    `json:"purpose"`
+	ValidationError string    `json:"validationError"`
+	Start           int       `json:"start"`
+	Prompt          *int64    `json:"promptTokens"`
+	Cached          *int64    `json:"cachedTokens"`
+	Output          *int64    `json:"outputTokens"`
+	Currency        string    `json:"currency"`
+	Cost            *int64    `json:"costMicros"`
+	CostPriceID     *string   `json:"costPriceId"`
+	Outcome         string    `json:"outcome"`
+	Delivered       bool      `json:"delivered"`
+	At              time.Time `json:"at"`
 }
 
 func (s *Server) adminBillingUsage(c *gin.Context) {
@@ -201,7 +203,7 @@ func (s *Server) adminBillingUsage(c *gin.Context) {
 		WriteError(c.Writer, &APIError{Status: 400, Message: "模型筛选无效。"})
 		return
 	}
-	rows, err := s.Store.DB.QueryContext(c.Request.Context(), `SELECT id,session_id,provider,model,attempt,start_position,prompt_tokens,cached_tokens,output_tokens,currency,cost_micros,outcome,delivered,created_at,cost_price_id
+	rows, err := s.Store.DB.QueryContext(c.Request.Context(), `SELECT id,session_id,provider,model,attempt,start_position,prompt_tokens,cached_tokens,output_tokens,currency,cost_micros,outcome,delivered,created_at,cost_price_id,purpose,validation_error
 		FROM billing_usage WHERE ($1='' OR provider=$1) AND created_at>=now()-$3*interval '1 day' ORDER BY created_at DESC,id DESC LIMIT 31 OFFSET $2`, provider, (page-1)*30, days)
 	if err != nil {
 		WriteError(c.Writer, err)
@@ -211,7 +213,7 @@ func (s *Server) adminBillingUsage(c *gin.Context) {
 	items := []billingUsageItem{}
 	for rows.Next() {
 		var item billingUsageItem
-		if err = rows.Scan(&item.ID, &item.SessionID, &item.Provider, &item.Model, &item.Attempt, &item.Start, &item.Prompt, &item.Cached, &item.Output, &item.Currency, &item.Cost, &item.Outcome, &item.Delivered, &item.At, &item.CostPriceID); err != nil {
+		if err = rows.Scan(&item.ID, &item.SessionID, &item.Provider, &item.Model, &item.Attempt, &item.Start, &item.Prompt, &item.Cached, &item.Output, &item.Currency, &item.Cost, &item.Outcome, &item.Delivered, &item.At, &item.CostPriceID, &item.Purpose, &item.ValidationError); err != nil {
 			WriteError(c.Writer, err)
 			return
 		}
