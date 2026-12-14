@@ -56,42 +56,31 @@ func TestIncrementalStoreIntegration(t *testing.T) {
 	if current.QuestionCount != 8 || len(current.Questions) != 5 || current.GenerationStatus != "pending" || current.GenerationPlan == nil || current.GenerationPlan.Allocation[0].Count != 8 {
 		t.Fatal("full plan or target count did not survive persistence", current)
 	}
-	started := make(chan struct{})
-	release := make(chan struct{})
-	result := make(chan error, 1)
-	go func() {
-		locked, e := store.WithGenerationLock(ctx, session.ID, owner, func(workCtx context.Context, s *Session) error {
-			close(started)
-			select {
-			case <-release:
-				return nil
-			case <-workCtx.Done():
-				return workCtx.Err()
-			}
-		})
-		if !locked && e == nil {
-			e = &APIError{Status: 500, Message: "generation lock was not acquired"}
-		}
-		result <- e
-	}()
-	select {
-	case <-started:
-	case <-ctx.Done():
-		t.Fatal("generation callback did not start")
+	api := NewServer(Config{}, store, &Generator{})
+	defer api.StopAIQueue()
+	refill := aiJob{Kind: "refill", Owner: owner, Resource: "session:" + session.ID, Input: aiInput{SessionID: session.ID, GeneratedCount: 5}}
+	jobID, duplicate, err := api.enqueueAI(ctx, refill)
+	if err != nil || duplicate {
+		t.Fatal("could not enqueue refill", err)
 	}
-	secondCalled := false
-	locked, err := store.WithGenerationLock(ctx, session.ID, owner, func(context.Context, *Session) error { secondCalled = true; return nil })
-	if err != nil || locked || secondCalled {
-		t.Fatal("duplicate generation callback ran", locked, secondCalled, err)
+	defer db.ExecContext(context.Background(), "DELETE FROM ai_jobs WHERE id=$1", jobID)
+	claimed, err := api.claimAI(ctx)
+	if err != nil || claimed == nil || claimed.ID != jobID {
+		t.Fatal("could not claim refill", err)
+	}
+	if id, dup, e := api.enqueueAI(ctx, refill); e != nil || !dup || id != jobID {
+		t.Fatal("duplicate refill did not reuse running job", id, dup, e)
+	}
+	if e := store.cancelTraining(ctx, session.ID, owner); errorStatus(e) != 409 {
+		t.Fatal("paused during active refill", e)
 	}
 	gradeCtx, gradeCancel := context.WithTimeout(ctx, time.Second)
 	_, err = store.SubmitAnswer(gradeCtx, session.ID, owner, first[0].ID, 0)
 	gradeCancel()
 	if err != nil {
-		t.Fatal("generation advisory lock blocked grading", err)
+		t.Fatal("active refill blocked grading", err)
 	}
-	close(release)
-	if err = <-result; err != nil {
+	if err = api.finishAI(ctx, *claimed, session.ID, 200, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, question := range first[1:] {
@@ -142,8 +131,8 @@ func TestIncrementalStoreIntegration(t *testing.T) {
 	if err = store.AppendGenerated(ctx, session.ID, owner, 8, []Exercise{q()}); errorStatus(err) != 410 {
 		t.Fatal("expired session allowed append", err)
 	}
-	locked, err = store.WithGenerationLock(ctx, session.ID, "another-owner", func(context.Context, *Session) error { t.Error("foreign generation callback ran"); return nil })
-	if !locked || errorStatus(err) != 404 {
-		t.Fatal("foreign generation accessed session", locked, err)
+	refill.Owner = "another-owner"
+	if _, _, e := api.enqueueAI(ctx, refill); errorStatus(e) != 404 {
+		t.Fatal("foreign generation accessed session", e)
 	}
 }

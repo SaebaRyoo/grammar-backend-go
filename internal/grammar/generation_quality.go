@@ -64,6 +64,10 @@ func sequenceSimilarity[T comparable](a, b []T) float64 {
 	}
 	return 1 - float64(previous[len(b)])/float64(max(len(a), len(b), 1))
 }
+func similarExamples(a, b string) bool {
+	aw, bw := strings.Fields(a), strings.Fields(b)
+	return a == b || sequenceSimilarity([]rune(a), []rune(b)) >= .84 || (min(len(aw), len(bw)) >= 7 && sequenceSimilarity(aw, bw) >= .75)
+}
 func assertExerciseDiversity(questions []Exercise) error {
 	fingerprints := make([]string, len(questions))
 	for i, q := range questions {
@@ -71,9 +75,7 @@ func assertExerciseDiversity(questions []Exercise) error {
 	}
 	for i, a := range fingerprints {
 		for j := 0; j < i; j++ {
-			b := fingerprints[j]
-			aw, bw := strings.Fields(a), strings.Fields(b)
-			if a == b || sequenceSimilarity([]rune(a), []rune(b)) >= .84 || (min(len(aw), len(bw)) >= 7 && sequenceSimilarity(aw, bw) >= .75) {
+			if similarExamples(a, fingerprints[j]) {
 				return fmt.Errorf("questions %d and %d reuse the same sentence template; rewrite with a different action, situation and construction, not different names or numbers", j+1, i+1)
 			}
 		}

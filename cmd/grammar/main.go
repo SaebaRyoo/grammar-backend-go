@@ -71,6 +71,8 @@ func newRoot() *cobra.Command {
 			return err
 		}
 		api := grammar.NewServer(c, store, g)
+		api.StartAIQueue()
+		defer api.StopAIQueue()
 		server := &http.Server{Addr: c.ListenAddr, Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
 		go func() {
 			<-ctx.Done()

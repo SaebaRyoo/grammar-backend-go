@@ -105,20 +105,23 @@ type courseReport struct {
 func courseReports(ctx context.Context, db rowReader, p reportPeriod, ranking bool) ([]courseReport, error) {
 	query := `
 		WITH activity AS (
-		    SELECT rule_id,
-		           count(*) FILTER (WHERE event_type IN ('training_answer','lesson_check')) AS answers,
-		           count(DISTINCT owner_key) FILTER (WHERE event_type IN ('training_answer','lesson_check')) AS learners,
-		           count(*) FILTER (WHERE event_type='page_view') AS views,
-		           count(*) FILTER (WHERE event_type='featured_click') AS clicks
-		    FROM operations_events WHERE rule_id IS NOT NULL AND occurred_at >= $1 AND occurred_at < $2
-		    GROUP BY rule_id
+		    SELECT coalesce((source.content->>'mergedInto')::integer,e.rule_id) AS rule_id,
+		           count(*) FILTER (WHERE e.event_type IN ('training_answer','lesson_check')) AS answers,
+		           count(DISTINCT e.owner_key) FILTER (WHERE e.event_type IN ('training_answer','lesson_check')) AS learners,
+		           count(*) FILTER (WHERE e.event_type='page_view') AS views,
+		           count(*) FILTER (WHERE e.event_type='featured_click') AS clicks
+		    FROM operations_events e LEFT JOIN grammar_rules source ON source.id=e.rule_id
+		    WHERE e.rule_id IS NOT NULL AND e.occurred_at >= $1 AND e.occurred_at < $2
+		    GROUP BY 1
 		)
 		SELECT r.id,coalesce(nullif(r.content->>'titleZh',''),r.title),r.title,r.level,
-		       f.rule_id IS NOT NULL,coalesce(a.answers,0),coalesce(a.learners,0),coalesce(a.views,0),coalesce(a.clicks,0)
-		FROM grammar_rules r LEFT JOIN featured_rules f ON f.rule_id=r.id
-		LEFT JOIN activity a ON a.rule_id=r.id`
+		       EXISTS(SELECT 1 FROM featured_rules f JOIN grammar_rules source ON source.id=f.rule_id
+		              WHERE coalesce((source.content->>'mergedInto')::integer,source.id)=r.id),
+		       coalesce(a.answers,0),coalesce(a.learners,0),coalesce(a.views,0),coalesce(a.clicks,0)
+		FROM grammar_rules r LEFT JOIN activity a ON a.rule_id=r.id
+		WHERE coalesce((r.content->>'mergedInto')::integer,0)=0`
 	if ranking {
-		query += " WHERE a.answers > 0 ORDER BY a.answers DESC, a.learners DESC, r.id LIMIT 5"
+		query += " AND a.answers > 0 ORDER BY a.answers DESC, a.learners DESC, r.id LIMIT 5"
 	} else {
 		query += " ORDER BY r.level,r.id"
 	}

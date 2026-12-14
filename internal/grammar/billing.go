@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -86,7 +85,7 @@ func trialCredits(prices []int, count int) int {
 	return total
 }
 func billingInputHash(input TrainingInput) string {
-	// Allocation and scene cards are server-owned and omitted by JSON encoding.
+	// Allocation and vocabulary are server-owned and omitted by JSON encoding.
 	input.TimeZone = ""
 	raw, _ := json.Marshal(input)
 	sum := sha256.Sum256(raw)
@@ -125,6 +124,16 @@ func (s *Store) startBillingRun(ctx context.Context, id, owner string, input Tra
 		return BillingQuote{}, err
 	}
 	defer tx.Rollback()
+	q, err := startBillingRunTx(ctx, tx, id, owner, input, sessionID, start)
+	if err != nil {
+		return q, err
+	}
+	return q, tx.Commit()
+}
+
+// Reserve credits and insert the initial job in the same short transaction.
+func startBillingRunTx(ctx context.Context, tx *sql.Tx, id, owner string, input TrainingInput, sessionID string, start int) (BillingQuote, error) {
+	var err error
 	q := BillingQuote{ID: id, Mode: "trial"}
 	var hash string
 	var target int
@@ -159,7 +168,7 @@ func (s *Store) startBillingRun(ctx context.Context, id, owner string, input Tra
 				return q, &APIError{Status: 409, Code: "QUOTE_RELEASED", Message: "该次试算已释放，请重新确认后继续。"}
 			}
 		}
-		return q, tx.Commit()
+		return q, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return q, err
@@ -176,7 +185,7 @@ func (s *Store) startBillingRun(ctx context.Context, id, owner string, input Tra
 	if err != nil {
 		return q, err
 	}
-	return q, tx.Commit()
+	return q, nil
 }
 
 // JSON scanning is shared by the quote, ledger and reporting queries.
@@ -197,15 +206,30 @@ func (j *jsonScan) Scan(value any) error {
 	}
 }
 
+// The price of every block (including the final short block) is fixed by
+// the original quote. Split it proportionally across partial deliveries,
+// rounding only the cumulative total, so splitting never adds a credit.
+func deliveredCredits(prices []int, quoted, delivered int) int {
+	credits := 0
+	for delivered > 0 && quoted > 0 {
+		size := min(5, quoted)
+		n := min(size, delivered)
+		credits += prices[size-1] * n / size
+		delivered -= n
+		quoted -= n
+	}
+	return credits
+}
+
 func settleBillingBatch(ctx context.Context, tx ormConnection, sessionID string, start, count int) error {
 	var id, owner string
-	var position, target, remaining int
+	var position, target, remaining, quoteStart int
 	var prices []int
 	var unlimited bool
-	err := tx.QueryRowContext(ctx, `SELECT r.id,r.owner_key,r.delivered_position,r.target_count,r.remaining_credits,p.batch_prices,q.unlimited_credits
+	err := tx.QueryRowContext(ctx, `SELECT r.id,r.owner_key,r.delivered_position,r.target_count,r.remaining_credits,p.batch_prices,q.unlimited_credits,q.start_position
 		FROM billing_runs r JOIN billing_quotes q ON q.id=r.id JOIN billing_prices p ON p.id=q.price_id
 		WHERE r.session_id=$1 AND r.status='active' FOR UPDATE OF r`, sessionID).
-		Scan(&id, &owner, &position, &target, &remaining, newJSONScan(&prices), &unlimited)
+		Scan(&id, &owner, &position, &target, &remaining, newJSONScan(&prices), &unlimited, &quoteStart)
 	if errors.Is(err, sql.ErrNoRows) {
 		var billed bool
 		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM billing_runs WHERE session_id=$1)", sessionID).Scan(&billed); err != nil {
@@ -219,10 +243,11 @@ func settleBillingBatch(ctx context.Context, tx ormConnection, sessionID string,
 	if err != nil {
 		return err
 	}
-	if start != position || count != min(5, target-position) || count <= 0 {
+	if start != position || start < quoteStart || count > min(5, target-position) || count <= 0 {
 		return &APIError{Status: 409, Message: "本批题目与试算交付位置不一致。"}
 	}
-	cost := prices[count-1]
+	quoted, before := target-quoteStart, start-quoteStart
+	cost := deliveredCredits(prices, quoted, before+count) - deliveredCredits(prices, quoted, before)
 	if unlimited {
 		cost = 0
 	}
@@ -252,7 +277,12 @@ func settleBillingBatch(ctx context.Context, tx ormConnection, sessionID string,
 }
 
 func (s *Store) releaseBillingRun(ctx context.Context, id, reason string) error {
-	_, err := s.DB.ExecContext(ctx, `WITH released AS (
+	return releaseBillingRun(ctx, s.DB, id, reason)
+}
+func releaseBillingRun(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, id, reason string) error {
+	_, err := db.ExecContext(ctx, `WITH released AS (
 		UPDATE billing_runs SET status='released',release_reason=$2,released_credits=released_credits+remaining_credits,remaining_credits=0
 		WHERE id=$1 AND status='active' RETURNING id,session_id,owner_key,released_credits)
 		INSERT INTO billing_ledger(id,run_id,session_id,owner_key,kind,credits,reason)
@@ -303,29 +333,4 @@ func trainingBilling(ctx context.Context, tx ormConnection, id string) (*Trainin
 		return nil, err
 	}
 	return v, nil
-}
-
-// A quote is the idempotency key for creating a training session.
-func (s *Store) withBillingQuoteLock(ctx context.Context, id string, work func() error) (bool, error) {
-	conn, err := s.DB.Conn(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer conn.Close()
-	key := "billing-quote:" + id
-	var locked bool
-	if err = conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1,31))", key).Scan(&locked); err != nil {
-		return false, err
-	}
-	if !locked {
-		return false, nil
-	}
-	defer func() {
-		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if _, err := conn.ExecContext(c, "SELECT pg_advisory_unlock(hashtextextended($1,31))", key); err != nil {
-			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
-		}
-	}()
-	return true, work()
 }

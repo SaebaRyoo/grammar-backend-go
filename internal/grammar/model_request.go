@@ -56,6 +56,19 @@ func (g *Generator) endpoint(provider string) (modelEndpoint, error) {
 }
 
 func (g *Generator) callModel(ctx context.Context, e modelEndpoint, call modelRequest) (modelResponse, error) {
+	slots := g.requests
+	if slots == nil {
+		slots = exerciseRequests
+	}
+	select {
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
+	case <-ctx.Done():
+		return modelResponse{}, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return modelResponse{}, err
+	}
 	data, err := json.Marshal(call.data)
 	if err != nil {
 		return modelResponse{}, err

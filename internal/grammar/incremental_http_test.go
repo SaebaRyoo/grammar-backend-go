@@ -45,7 +45,8 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	owner := "guest:" + tokenHash(token)
 	defer db.Exec("DELETE FROM training_sessions WHERE owner_key=$1", owner)
 	var calls atomic.Int32
-	failedPlan := make(chan []plannedScenario, 1)
+	var failedPlan [5]plannedScenario
+	var failures [5]atomic.Int32
 	started := make(chan struct{})
 	release := make(chan struct{})
 	defer func() {
@@ -56,45 +57,21 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		}
 	}()
 	examples := incrementalExamples()
-	selected := []string{"work", "custom", "life"}
+	selected := []string{"work", "custom", "shopping"}
 	const customScene = "Marine conservation research"
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		call := calls.Add(1)
-		var body struct {
-			Messages []struct {
-				Content string `json:"content"`
-			} `json:"messages"`
+		calls.Add(1)
+		d := readDraft(t, r)
+		scenario := d.ScenarioPlan[0]
+		index := scenario.QuestionIndex
+		want := selected[index%len(selected)]
+		if scenario.Scene != want || (want == "custom" && strings.Count(d.Scenario, customScene) != 1) {
+			t.Errorf("wrong scenario at offset %d: %+v", index, scenario)
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Error(err)
-			return
+		if scenario.RuleID != 2 || len(scenario.Vocabulary) != 3 {
+			t.Errorf("lost vocabulary at %d", index)
 		}
-		var prompt struct {
-			Allocation []RuleAllocation  `json:"questionAllocation"`
-			Previous   []string          `json:"previousExamplesToAvoid"`
-			Scenarios  []plannedScenario `json:"scenarioPlan"`
-		}
-		if err := json.Unmarshal([]byte(body.Messages[1].Content), &prompt); err != nil {
-			t.Error(err)
-			return
-		}
-		// Validate the persisted scene rotation on every batch, including retries.
-		if len(prompt.Scenarios) == 0 {
-			t.Error("selected scenarios missing from model request")
-		}
-		for index, scenario := range prompt.Scenarios {
-			want := selected[(len(prompt.Previous)+index)%len(selected)]
-			if scenario.Scene != want || (want == "custom" && scenario.Description != customScene) {
-				t.Errorf("wrong scenario at offset %d: %+v", len(prompt.Previous)+index, scenario)
-			}
-			if scenario.RuleID != 2 ||
-				(want == "custom" && scenario.Card != nil) ||
-				(want == "work" && (scenario.Card == nil || scenario.Card.Category != "work")) ||
-				(want == "life" && (scenario.Card == nil || scenario.Card.Category != "shopping")) {
-				t.Errorf("lost allocated scenario card at offset %d", len(prompt.Previous)+index)
-			}
-		}
-		if call == 2 {
+		if index == 5 {
 			close(started)
 			select {
 			case <-release:
@@ -102,34 +79,30 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 				return
 			}
 		}
-		if call == 3 {
-			failedPlan <- prompt.Scenarios
-			w.WriteHeader(503)
-			_, _ = w.Write([]byte(`{"error":{"code":"temporarily_unavailable"}}`))
-			return
-		}
-		if call == 4 && !reflect.DeepEqual(<-failedPlan, prompt.Scenarios) {
-			t.Error("retry replaced the saved question scenarios")
-		}
-		index := len(prompt.Previous)
-		questions := []wireQuestion{}
-		for _, item := range prompt.Allocation {
-			for n := 0; n < item.Count; n++ {
-				first, rest, _ := strings.Cut(examples[index], " ")
-				questions = append(questions, wireQuestion{RuleID: item.RuleID, SectionID: "2-1", Sentence: "___ " + rest, Options: []string{first, "incorrect one", "incorrect two", "incorrect three"}, Answer: answerIndex(0), Explanation: "The main clause supplies the required grammatical relation. 主句体现了要求的语法关系。"})
-				index++
+		if index >= 10 && index < 15 {
+			if failures[index-10].Add(1) == 1 {
+				failedPlan[index-10] = scenario
+				w.WriteHeader(503)
+				return
+			}
+			if !reflect.DeepEqual(failedPlan[index-10], scenario) {
+				t.Error("retry replaced the saved vocabulary")
 			}
 		}
-		writeAI(t, w, questions)
+		first, rest, _ := strings.Cut(examples[index], " ")
+		q := generationFixtureQuestions(0, 1)[0]
+		q.Sentence = "___ " + rest + " (" + scenario.Vocabulary[0] + ")"
+		q.Options[0] = first
+		writeAI(t, w, []wireQuestion{q})
 	}))
 	defer model.Close()
 	content := generationFixtureContent()
 	config := Config{DeepSeekKey: "test-only", DeepSeekBase: model.URL, DataRoot: root}
-	cards, err := loadScenarioCards(root)
+	vocabulary, err := loadVocabulary(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	generator := &Generator{Config: config, Content: content, ScenarioCards: cards, Client: model.Client()}
+	generator := &Generator{Config: config, Content: content, Vocabulary: vocabulary, Client: model.Client()}
 	api := httptest.NewServer(NewServer(config, store, generator).Handler())
 	defer api.Close()
 	type result struct {
@@ -158,7 +131,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		data, _ := io.ReadAll(response.Body)
 		return result{response.StatusCode, data}
 	}
-	created := request("/api/v1/training", TrainingInput{RuleIDs: []int{2}, SectionIDs: []string{"2-1"}, Scene: "history", Scenes: selected, ScenarioCategories: []string{"work", "shopping"}, CustomScene: customScene, Provider: "deepseek", Count: 20})
+	created := request("/api/v1/training", TrainingInput{RuleIDs: []int{2}, SectionIDs: []string{"2-1"}, Scene: "history", Scenes: selected, CustomScene: customScene, Provider: "deepseek", Count: 20})
 	if created.status != 201 {
 		t.Fatalf("create %d %s", created.status, created.data)
 	}
@@ -169,7 +142,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if !reflect.DeepEqual(session.Scenes, selected) || session.Scene != selected[0] || session.CustomScene != customScene {
 		t.Fatal("create did not preserve selected scenarios")
 	}
-	if len(session.Questions) != 5 || session.QuestionCount != 20 || calls.Load() != 1 {
+	if len(session.Questions) != 5 || session.QuestionCount != 20 || calls.Load() != 5 {
 		t.Fatalf("initial response did not stop at5: %d/%d calls%d", len(session.Questions), session.QuestionCount, calls.Load())
 	}
 	var public map[string]any
@@ -183,7 +156,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		}
 	}
 	saved, err := store.GetSession(context.Background(), session.ID, owner)
-	if err != nil || saved.GenerationPlan == nil || len(saved.GenerationPlan.ScenarioCards) != 20 || !reflect.DeepEqual(saved.GenerationPlan.Input.Scenes, selected) {
+	if err != nil || saved.GenerationPlan == nil || len(saved.GenerationPlan.Vocabulary) != 20 || !reflect.DeepEqual(saved.GenerationPlan.Input.Scenes, selected) {
 		t.Fatal("generation plan did not persist scenarios", err)
 	}
 	base := "/api/v1/training/" + session.ID
@@ -194,7 +167,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 			t.Fatalf("grade %d %s", result.status, result.data)
 		}
 	}
-	if early := refill(5); early.status != 200 || calls.Load() != 1 {
+	if early := refill(5); early.status != 200 || calls.Load() != 5 {
 		t.Fatal("generated unnecessary early batch")
 	}
 	for i := 0; i < 3; i++ {
@@ -217,10 +190,10 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		t.Fatalf("refill %d %s", next.status, next.data)
 	}
 	_ = json.Unmarshal(next.data, &session)
-	if len(session.Questions) != 10 || calls.Load() != 2 {
+	if len(session.Questions) != 10 || calls.Load() != 10 {
 		t.Fatal("wrong second batch")
 	}
-	if duplicate := refill(5); duplicate.status != 200 || calls.Load() != 2 {
+	if duplicate := refill(5); duplicate.status != 200 || calls.Load() != 10 {
 		t.Fatal("old cursor generated another batch")
 	}
 	for i := 4; i < 8; i++ {
@@ -277,7 +250,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if err != nil || len(history) != 1 || !reflect.DeepEqual(history[0].Scenes, selected) || history[0].CustomScene != customScene {
 		t.Fatal("training history lost selected scenarios", err)
 	}
-	if session.CompletedAt == nil || len(session.Attempts) != 20 || calls.Load() != 5 {
+	if session.CompletedAt == nil || len(session.Attempts) != 20 || calls.Load() != 25 {
 		t.Fatalf("wrong completion or repeated model work: attempts%d calls%d", len(session.Attempts), calls.Load())
 	}
 }

@@ -66,9 +66,11 @@ type Attempt struct {
 	AnsweredAt  time.Time `json:"answeredAt"`
 }
 type GenerationPlan struct {
-	Input         TrainingInput    `json:"input"`
-	Allocation    []RuleAllocation `json:"allocation"`
-	ScenarioCards []*ScenarioCard  `json:"scenarioCards,omitempty"`
+	Input      TrainingInput    `json:"input"`
+	Allocation []RuleAllocation `json:"allocation"`
+	Vocabulary []VocabularyUnit `json:"vocabulary,omitempty"`
+	// Sorted original positions still awaiting an approved exercise.
+	Remaining []int `json:"remaining,omitempty"`
 }
 
 type Session struct {
@@ -122,18 +124,17 @@ type RuleAllocation struct {
 	Count  int `json:"count"`
 }
 type TrainingInput struct {
-	RuleIDs            []int            `json:"ruleIds"`
-	SectionIDs         []string         `json:"sectionIds"`
-	Scene              string           `json:"scene"`
-	Scenes             []string         `json:"scenes"`
-	ScenarioCategories []string         `json:"scenarioCategories,omitempty"`
-	CustomScene        string           `json:"customScene"`
-	Provider           string           `json:"provider"`
-	Count              int              `json:"count"`
-	TimeZone           string           `json:"timeZone"`
-	Allocation         []RuleAllocation `json:"-"`
-	// Server-owned snapshot for the whole session. Nil entries are custom scenes.
-	scenarioCards []*ScenarioCard
+	RuleIDs     []int            `json:"ruleIds"`
+	SectionIDs  []string         `json:"sectionIds"`
+	Scene       string           `json:"scene"`
+	Scenes      []string         `json:"scenes"`
+	CustomScene string           `json:"customScene"`
+	Provider    string           `json:"provider"`
+	Count       int              `json:"count"`
+	TimeZone    string           `json:"timeZone"`
+	Allocation  []RuleAllocation `json:"-"`
+	// Server-owned vocabulary selections, one per position across all batches.
+	vocabulary []VocabularyUnit
 	// The allocated rule for each question in this batch.
 	ruleOrder []int
 }
@@ -149,6 +150,7 @@ type LessonCheck struct {
 }
 type Rule struct {
 	AITrainingOnly bool      `json:"aiTrainingOnly,omitempty"`
+	MergedInto     int       `json:"mergedInto,omitempty"`
 	ID             int       `json:"id"`
 	Slug           string    `json:"slug"`
 	Title          string    `json:"title"`

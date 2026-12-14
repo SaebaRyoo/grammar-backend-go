@@ -80,7 +80,7 @@ func AllocateTrainingQuestions(ids []int, count int, stats []RuleAccuracy) ([]Ru
 	}
 	return allocations, nil
 }
-func planExerciseBatches(input TrainingInput) ([]TrainingInput, error) {
+func planQuestionOrder(input TrainingInput) ([]int, error) {
 	allocation := input.Allocation
 	if len(allocation) == 0 {
 		var err error
@@ -113,6 +113,15 @@ func planExerciseBatches(input TrainingInput) ([]TrainingInput, error) {
 			}
 		}
 	}
+	return schedule, nil
+}
+
+func planExerciseBatches(input TrainingInput) ([]TrainingInput, error) {
+	schedule, err := planQuestionOrder(input)
+	if err != nil {
+		return nil, err
+	}
+	total := len(schedule)
 	batches := []TrainingInput{}
 	for offset := 0; offset < total; offset += 5 {
 		slice := schedule[offset:min(total, offset+5)]
@@ -131,7 +140,6 @@ func planExerciseBatches(input TrainingInput) ([]TrainingInput, error) {
 		for _, id := range batch.RuleIDs {
 			batch.Allocation = append(batch.Allocation, RuleAllocation{RuleID: id, Count: counts[id]})
 		}
-		// Actual section filtering is performed with content in generateBatch.
 		batches = append(batches, batch)
 	}
 	return batches, nil

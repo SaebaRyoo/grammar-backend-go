@@ -1,0 +1,15 @@
+[
+  {"id": "home", "zh": "居家与日常", "label": "Home & routines", "icon": "🏡"},
+  {"id": "relationships", "zh": "人物与关系", "label": "People & relationships", "icon": "🤝"},
+  {"id": "food", "zh": "饮食与餐厅", "label": "Food & dining", "icon": "🍽️"},
+  {"id": "shopping", "zh": "购物与消费", "label": "Shopping & money", "icon": "🛍️"},
+  {"id": "travel", "zh": "旅行与交通", "label": "Travel & transport", "icon": "🧳"},
+  {"id": "school", "zh": "校园与学习", "label": "School & study", "icon": "📚"},
+  {"id": "work", "zh": "职场与商务", "label": "Work & business", "icon": "💼"},
+  {"id": "leisure", "zh": "运动与休闲", "label": "Sports & leisure", "icon": "🎨"},
+  {"id": "health", "zh": "身体与健康", "label": "Health & fitness", "icon": "🩺"},
+  {"id": "digital", "zh": "科技与媒体", "label": "Technology & media", "icon": "💻"},
+  {"id": "nature", "zh": "自然与环境", "label": "Nature & environment", "icon": "🌿"},
+  {"id": "society", "zh": "社会与文化", "label": "Society & culture", "icon": "🏛️"},
+  {"id": "conversation", "zh": "对话与情感", "label": "Conversation & feelings", "icon": "💬"}
+]

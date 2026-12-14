@@ -380,6 +380,11 @@ func (s *Store) Cleanup(ctx context.Context, batchSize, maxBatches int, dryRun b
 		return result, fmt.Errorf("run database migrations before cleaning up training questions")
 	}
 	cutoff := time.Now().UTC()
+	if !dryRun {
+		if _, err = s.DB.ExecContext(ctx, "DELETE FROM ai_jobs WHERE finished_at < $1", cutoff.Add(-24*time.Hour)); err != nil {
+			return result, err
+		}
+	}
 	result.Expressions, err = s.cleanupExpressions(ctx, cutoff, batchSize, maxBatches, dryRun)
 	if err != nil {
 		return result, err

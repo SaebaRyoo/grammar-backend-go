@@ -28,7 +28,34 @@ go run ./cmd/grammar --config .env serve
 
 本次迁移已将原网页项目的数据库/模型配置移入本项目 `.env`，网页侧只保留 `GO_API_URL`。配置路径显式指定，默认 `DATA_ROOT=.`，从后端项目目录执行。本机 8080 已被 Nginx 使用，因此本机 `.env` 设置为 `127.0.0.1:8081`，前端地址已同步；Docker 会覆盖为容器内 `:8080`。
 
+## AI 任务队列
+
+详见 [AI 任务队列改造与并发压测记录](docs/ai-queue-capacity.md)，包含 100 人和 500 人同时提交的实测数据、复测命令和上线检查清单。
+
+首次 AI 出题、补题、场景生成、文字批改共用 PostgreSQL 的 `ai_jobs` 表和同一个并发上限。AI 调度随 `serve` 启动。无需另装 Redis，现有 `worker` 负责定时清理。题库训练和普通选择题判分仍即时处理。
+
+升级时先停止旧版 API 接收新任务，等在途请求结束后运行 `go run ./cmd/grammar --config .env migrate`，确认 `013-ai-jobs.sql` 已应用，重启全部 API，再发布网页和 App。旧版 API 不参与队列调度，混跑会绕过全局限制。
+
+| 配置项 | 默认值 | 说明 |
+| --- | ---: | --- |
+| `AI_CONCURRENCY` | 20 | 同一数据库下所有 API 共用的模型调用并发上限，范围 1–256。所有实例使用相同值。 |
+| `AI_QUEUE_CAPACITY` | 1000 | 等待和执行中的任务数上限，范围 1–10000。达到上限时新任务返回 429 和 `AI_QUEUE_FULL`，不为被拒绝的首次训练预留积分。 |
+
+按入队先后调度。每批出题或补题预留最多 5 个模型调用名额，单个场景生成或文字批改预留 1 个。默认配置下，纯出题可同时执行 4 批，纯文字批改可同时执行 20 份。等候模型时不占用数据库连接。开始执行后任务超时为 150 秒，排队时间单独计算。正常停机时未完成的工作回到队列，进程意外退出后由其他 API 在 3 分钟的租约到期后接手。恢复时优先复用已保存的结果，未保存的模型调用可能重发。任务结束后清空输入，清理程序会删除已结束超过 24 小时的任务记录。
+
+模型并发上限只约束同时在途的请求。请结合供应商的并发、每分钟请求量和令牌配额调整。上限过高可能触发供应商限流，队列过长会增加用户等待时间。
+
+### 异步调用
+
+1. 对 `/training`、`/training/:id/refill`、`/expression` 和 `/expression/:id/feedback` 加上 `/api/v1` 前缀，发送带有 `Prefer: respond-async` 请求头的 POST。网页的 `/api` 前缀也支持该协议。
+2. 收到 HTTP 202 和 `{"jobId":"…","state":"queued"}` 后，保持原登录或访客身份，按 `Retry-After` 指定的秒数请求 `GET /api/v1/ai/jobs/:id`。等待中或执行中继续返回 202 和 `queued` 或 `running`。请轮询任务，避免再次提交业务请求。
+3. 完成后返回原业务的 HTTP 200 或 201 和最新训练或场景数据，失败时返回对应错误。其他用户、无效编号或已清理的任务返回 404。关闭页面会停止轮询，已接收的任务仍会执行。
+
+未发送 `Prefer` 的客户端仍同步等待结果，排队较久时可能超过客户端或网关的超时限制。并发重复提交相同报价、相同补题游标或同一份场景请求时，异步客户端可以复用进行中的任务。与进行中任务冲突的不同内容会返回 409。
+
 ## 数据兼容
+
+混合条件句已并入「条件句」（21）。快照保留原课程 27 和章节编号，并以 `mergedInto` 标记为兼容入口；公开目录显示 48 课，旧课程 API 路径返回合并后的课程。已有训练与生成计划沿用原编号，学习正确率及运营统计按合并后的课程汇总。部署后运行现有 `migrate` 同步课程元数据，再重启 API 加载新目录；无需删除或重写历史答题。
 
 复用原有 PostgreSQL 表和 `grammar_schema_migrations` 版本记录。原 Node scrypt 密码、登录 cookie、账户、训练和答题统计保持兼容。不要使用 GORM AutoMigrate 重建这些表；结构变更通过 `db/*.sql` 的版本迁移执行。
 
@@ -86,7 +113,7 @@ go run ./cmd/grammar --config .env serve
 | GET | `/healthz` | PostgreSQL 与服务就绪检查 |
 | GET/POST | `/api/v1/auth` | 当前身份；login/register/logout |
 | GET | `/api/v1/providers` | 可用出题服务 |
-| GET | `/api/v1/scenario-categories` | AI 场景分类、所属主题及中英文示例 |
+| GET | `/api/v1/scenes` | 13 个内置场景的 ID、中英文名称和图标 |
 | POST | `/api/v1/training` | 创建训练 |
 | GET | `/api/v1/training/:id` | 读取本人有效训练 |
 | POST | `/api/v1/training/:id/refill` | 接近缓冲区末尾时补充下一批题目 |
@@ -127,31 +154,69 @@ Authorization: Bearer <token>
 {
   "ruleIds": [2, 5],
   "sectionIds": [],
-  "scenes": ["work", "life"],
-  "scenarioCategories": ["shopping", "transport"],
+  "scenes": ["travel", "food"],
   "provider": "deepseek",
   "count": 10,
   "timeZone": "Asia/Shanghai"
 }
 ```
 
-`scenes` 支持多选 `work`、`life`、`gaming`、`history`、`custom`；题量至少覆盖每个所选语法点和场景。选中 `custom` 时增加 `customScene`（3–300字），并使用 DeepSeek 或 OpenAI。自定义场景可以与内置场景组合。本地题库只支持内置场景。
+训练页和场景表达共用一层场景。多选时按 `scenes` 中的顺序轮换，跨批次继续，每个语法点和每个场景至少有一题。内置场景的 ID 见 `GET /api/v1/scenes`。还可选 `custom` 并提供 3–300 字的 `customScene`，需用 DeepSeek 或 OpenAI。历史记录继续支持单值 `scene` 和旧场景 ID。
 
-AI 练习从 `data/scenario-cards.json` 取材。每张卡给出人物关系、地点、交际目的、障碍、语体和适配语法。课程和所选章节决定实际考点与难度。可选的 `scenarioCategories` 使用分类接口返回的 ID。上例将生活题限定在购物和交通，职场题仍从职场主题取材。省略分类时，由系统在各主题中搭配。首次出题时会为整次训练选好卡片，后续补题和重试沿用这份安排。
+### 词库与出题
 
-整套题目按所选场景轮换分配，后续批次从已生成题数继续，避免每批重新从第一个场景开始。每题围绕分配到的一个场景出题。训练详情与历史记录均返回 `scenes`。旧客户端仍可提交单值 `scene`，响应中的 `scene` 为首个场景。新增 `004-multi-scenes.sql` 迁移保存数组并补齐旧记录，部署前执行 `migrate`。
+`data/vocabulary.json` 保存了四册 English Vocabulary in Use 中的短词条及其来源。按教材单元归类，共 362 个单元，忽略大小写去重后有 8,155 个单词和短语。其中 239 个主题单元覆盖 13 个场景，包含 6,234 个不同词条。另外 123 个单元以时间、构词、搭配等通用内容为主，保留在 `shared`，可供自定义场景检索。单元号仅在后端用于追溯和轮换。
 
-保持薄弱点加权、每点至少1题、每批最多5题、重复句式检查和失败批次重试。提示词建议约三成题目使用适合当前等级的较长句，实际比例可以浮动。DeepSeek 默认，OpenAI 可选；本地题库须显式选择 `bank`，不静默降级。真实 AI 请求仍受模型服务可用性及响应质量影响。
+- 选择题先分配语法点与场景，再按课程等级选册。A1 和 A2 对应初级，A1 优先单个词。B1、B2、C1 依次对应中级、中高级和高级。这是按册估算的难度。
+- AI 生成时，每题从同一单元取 3 个候选词或短语，优先轮换单元、减少重复。每次生成请求只带当前题的语法小节、场景和选词。内置场景要求正确完整句包含至少一个指定词或短语，忽略大小写、连字符和标点。重写和补题沿用该题的计划。
+- 自定义描述按中英文关键词匹配主题，优先使用描述中明确提到的词。没有匹配主题时，检索该册全部单元，仍无匹配时仅提供可选的时间词。自定义场景以用户原文为准。
+- 本地题库用 `data/question-bank.json` 中的动作搭配与语法模板组题。启动时校验每个方括号中的词都来自对应场景和难度的词库，题目生成时随机轮换搭配。
 
-首次返回的题目不含答案或解析；提交 `{questionId,choice}` 后返回本题结果。语法正确率基于已提交答题记录计算。
+### 场景和分级词汇示例
 
-AI 每批生成后，会通过当前所选模型发起独立的内容审校请求。审校输入包含四个选项分别填回后的完整句子、知识点和原始解析，隐藏预设答案索引；模型先逐项判断语法和语境，再由代码核对答案唯一性、原答案及解析一致性。未通过的题目单独重写一次并再次审校，通过的题目沿用原内容。审校响应缺项或服务失败时，该批次会返回可重试错误。此流程用于新生成和后续补充的题目，既有题目与答题记录不自动改写。
+| 场景 | A1–A2 | B1 | B2 | C1 |
+| --- | --- | --- | --- | --- |
+| 居家与日常 `home` | living room | central heating | do the ironing | penthouse |
+| 人物与关系 `relationships` | cousin | friendship | make friends | rift |
+| 饮食与餐厅 `food` | menu | ingredients | side dish | nutrition label |
+| 购物与消费 `shopping` | receipt | refund | credit limit | contactless |
+| 旅行与交通 `travel` | return ticket | package holiday | guesthouse | scheduled flight |
+| 校园与学习 `school` | textbook | do research | thesis | academic journal |
+| 职场与商务 `work` | office | interview | customer care | notice period |
+| 运动与休闲 `leisure` | guitar | tournament | marathon | glowing review |
+| 身体与健康 `health` | dentist | sore throat | immune system | prescription |
+| 科技与媒体 `digital` | send a text | attachment | privacy settings | soundbite |
+| 自然与环境 `nature` | forest | endangered animals | global warming | bird sanctuary |
+| 社会与文化 `society` | festival | election | democracy | centenary |
+| 对话与情感 `conversation` | Thank you | I see what you mean | small talk | compromise |
 
-`011-ai-review.sql` 为模型用量新增 `purpose` 和 `validation_error`。部署本轮改动时先执行 `migrate`。管理台用“题目生成”“内容审校”区分调用，并显示校验说明。生成、重写和审校的实际 token 均计入供应商成本，积分试算按已确认的批次价目结算。独立审校会增加模型调用和等待时间，教学准确性仍需要持续抽查。
+### 重建词库
+
+更新词库时，在安装了 `pdfplumber` 的 Python 环境中从后端目录运行以下命令。目录应包含初级和高级第 3 版、两册中级第 4 版的英文原名 PDF。脚本按这四版的索引版式读取，过滤音标、占位符和残缺条目，并同步网页与 App 的 `data/scenes.json`。
+
+```sh
+python3 scripts/import_vocabulary.py /path/to/books --client ../grammar --client ../grammar-app
+```
+
+运行时只读取本地 JSON。更新场景后，重新构建后端及客户端，运行 `migrate` 同步数据库的场景名称，重启服务。
+
+### 生成与审校
+
+训练按薄弱点加权，每个语法点至少分配 1 题。默认使用 DeepSeek，也可以选 OpenAI。使用本地题库需显式选择 `bank`，模型出错时不会自动切到题库。提示词建议约三成题目使用适合当前等级的较长句，实际比例可以浮动。
+
+首次返回的题目不含答案或解析。提交 `{questionId,choice}` 后返回本题结果。语法正确率基于已提交答题记录计算。
+
+首批和后续补题每轮最多处理 5 题。每题由独立的 goroutine 生成，拿到草稿就检查格式、语法点、选词与重复句式。通过后立即请求当前模型审校该题，其他题可以继续生成或审校。生成与审校都计入 AI 任务队列的全局并发上限。
+
+- 审校时隐藏预设答案，提供语法小节、解析和四个选项各自组成的完整句子。服务端核对唯一正确项、答案、解析和语法点。审校响应格式有误时，对同一份草稿再审校一次。
+- 单题未达标时只将该题的草稿和反馈交给模型重写，再从本地校验开始检查。每题每轮最多生成 4 次，含首次。并发通过审校的题目入选前会再次互相查重。
+- 每轮最长等待 2 分钟。该轮结束时按计划顺序一次返回通过的题目，保留已交付题目的顺序及答题记录。达到重试上限或审校不可用的题目会留在服务端计划中，下次补题时优先处理。只有本轮没有新题通过时才会因出题质量失败，未通过审校的草稿不会展示给学习者。
+
+`011-ai-review.sql` 为模型用量新增 `purpose` 和 `validation_error`。待补题号保存在现有生成计划中。管理台区分题目生成与内容审校，记录实际 token 和校验说明。单题请求会增加模型调用次数，供应商成本可能上升。学习者按确认的报价结算，重写及重新审校不另扣积分。每组按已交付比例累计取整，再扣除已结算值，同一报价拆分交付的最终积分与整组交付一致。
 
 ## 独立场景表达
 
-`POST /api/v1/expression` 创建一份自主表达练习，与选择题训练独立。请求包含 `requestId`（客户端 UUID，重试沿用）、`topic`、`level`（A1–C1）、`provider`（deepseek/openai）和 `language`（zh/en）。`topic` 使用场景分类 ID，或用 `custom` 并填写 3–200 字的 `customTopic`。服务端提供具体场景、角色、交流对象、2–3 个交际目标和 5–8 个可选词汇，不预设语法考点，也不提前生成答案或句型提示。
+`POST /api/v1/expression` 创建一份自主表达练习，与选择题训练独立。请求包含 `requestId`（客户端 UUID，重试沿用）、`topic`、`level`（A1–C1）、`provider`（deepseek/openai）和 `language`（zh/en）。`topic` 使用内置场景 ID，或用 `custom` 并填写 3–200 字的 `customTopic`。生成前服务端按主题和等级提供最多 8 个候选词。模型生成具体场景、角色、交流对象、2–3 个交际目标和 5–8 个可选词汇。内置场景的词汇提示至少包含一个候选词。场景表达不预设语法考点，也不提前生成答案或句型提示。
 
 `GET /api/v1/expression/:id` 恢复本人练习。`POST /api/v1/expression/:id/feedback` 提交 `{ "text": "..." }`（最多 1,500 字符），返回交际目标完成情况、实际使用的语法、错误修正与可选润色、保留原意的修改版和一种参考表达。允许不同的合理说法，不以词汇是否全部使用或是否匹配参考答案判错。模型只能引用用户原文中实际出现的片段来提出修正与分析语法；结构不合格的反馈会返回可重试错误。
 
@@ -215,7 +280,7 @@ TEST_DATABASE_URL=postgresql://... go test -race ./...
 | GET | `/api/v1/admin/billing/ledger?q=&page=1` | 按姓名、邮箱或训练编号检索流水 |
 | GET | `/api/v1/admin/billing/usage?days=30&provider=&page=1` | 调用用量、校验结果、交付状态和费率版本 |
 
-报价有效期15分钟，创建训练时传 `quoteId` 锁定积分价并对重复请求防重。预留有效期24小时，每批保存与交付记账在同一事务内完成。后续生成失败后，未确认报价就尝试补题会返回 `BILLING_CONFIRMATION_REQUIRED`；重新获取报价并在补题请求中带上新的 `quoteId` 即可继续。提前确认报价会恢复预留，实际出题仍在剩余可答题不超过两题时触发。学习端与管理端使用各自独立的登录会话。旧客户端首次创建训练未传报价时，服务端自动创建试算报价。
+报价有效期 15 分钟，创建训练时传 `quoteId` 锁定积分价并对重复请求防重。预留有效期 24 小时，通过的题目、待补题号和积分结算在同一事务内保存。部分交付后保留余下预留。若整轮失败并已释放预留，再次补题需要确认新报价并带上新的 `quoteId`，否则返回 `BILLING_CONFIRMATION_REQUIRED`。提前确认报价会恢复预留，实际出题仍在剩余可答题不超过两题时触发。旧客户端首次创建训练未传报价时，服务端自动创建试算报价。学习端与管理端使用各自独立的登录会话。
 
 008 迁移为 `training_questions` 新增可空的 `structure` JSONB 字段。新生成的 AI 题目在作答前就返回结构标注，首次保存与后续批次追加使用相同字段。填空题的 `structure.sentence` 是按顺序排列的 `{text, role, kind?}` 片段，文本拼接必须与含 `___` 的原题完全一致；整句选择题的 `structure.options` 按原顺序包含四组片段。后端校验原文、空白完整性和术语枚举，公开接口只输出这些定型字段。前端根据术语显示中英文教学说明。已有题目可以没有该字段，结构标注的教学准确性需要持续抽查。
 
@@ -223,7 +288,7 @@ AI 训练会先保存整套题目的固定计划（语法点配额和目标题�
 
 响应中的 `questionCount` 是整套目标题数，`generatedCount` 是当前已生成题数；`generationStatus` 为 `pending`、`generating`、`failed` 或 `complete`（该状态指题目生成结束，并不表示已经全部答完）。训练完成仍由 `completedAt` 和目标总题数判断。`generationError` 提供可重试提示，不包含私有生成计划。
 
-当剩余可答题不超过2题时，客户端可请求：
+剩余可答题不超过 2 题时，客户端可以请求补题。
 
 ```http
 POST /api/v1/training/:id/refill
@@ -233,12 +298,12 @@ Authorization: Bearer <token>
 {"generatedCount":5}
 ```
 
-- 返回201：追加了一批最多5题，响应为最新训练。
+- HTTP 201 表示已追加 1 至 5 题。后续请求使用响应里的 `generatedCount`，不能假定每轮固定增加 5。
 - 返回200：已有新题、目标全部生成，或缓冲区仍充足，无需再调用模型；响应为最新训练。
-- 返回202：同一训练正在生成或服务暂忙，按 `Retry-After` 稍后重试相同请求。重复请求不会重复追加。
-- 返回502：当前批次生成或校验失败，已有题目和答案保留，可重试当前批次。
+- 异步请求返回 202 和 `jobId` 时按上方协议查询任务。旧同步客户端重复补题收到 202 和训练快照时，按 `Retry-After` 稍后重试相同请求。
+- HTTP 502 表示本轮没有新题通过或模型服务不可用。已有题目和答案保留，可重试补题。
 - 返回410：训练已经过期，停止生成和答题。
 
-补题与评分使用独立请求，补题不持有评分所需的训练行锁。跨进程 advisory lock、客户端已知题数游标和追加事务共同防重；每进程最多2个补题任务，避免占满连接池。生成计划存入 PostgreSQL，页面刷新或服务重启后可继续。客户端拿到补题响应时应合并追加的题目，不重置当前选项和解析，不把缓冲区耗尽当作整套完成。
+补题与评分使用独立请求，模型生成期间不持有评分所需的训练行锁。队列中的训练唯一键、客户端已知题数游标和追加事务共同防止重复交付。生成计划存入 PostgreSQL，页面刷新或服务重启后可继续。客户端拿到补题响应时应合并追加的题目，不重置当前选项和解析，不把缓冲区耗尽当作整套完成。
 
 后续批次始终沿用原语法点配额，并把已接受的完整例句传给模型进行跨批次去重；不会把用户答案或个人账户信息传给模型。模型的语义质量仍存在自然波动，分批本身不应降低既有校验标准。本次新增003迁移；旧训练默认标为已完整生成，不重做已有题目。

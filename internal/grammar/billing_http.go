@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"time"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -52,10 +52,6 @@ func (s *Server) quoteTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	if err = validateScenarioCategories(&input, s.Generator.ScenarioCards); err != nil {
-		WriteError(w, err)
-		return
-	}
 	if input.Provider == "bank" {
 		unlimited, err := s.Store.hasUnlimitedCredits(r.Context(), identity)
 		if err != nil {
@@ -87,46 +83,38 @@ func (s *Server) createTrialTraining(w http.ResponseWriter, r *http.Request, inp
 		WriteError(w, &APIError{Status: 400, Message: "试算编号无效。"})
 		return
 	}
-	var result *Session
-	locked, err := s.Store.withBillingQuoteLock(r.Context(), quoteID, func() (workErr error) {
-		quote, e := s.Store.startBillingRun(r.Context(), quoteID, identity.Owner, input, "", 0)
-		if e != nil {
-			return e
-		}
-		defer func() {
-			if workErr != nil {
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				_ = s.Store.releaseBillingRun(ctx, quote.ID, "generation_failed")
-			}
-		}()
-		existing, e := s.Store.GetSession(r.Context(), quote.SessionID, identity.Owner)
-		if e != nil {
-			return e
-		}
-		if existing != nil {
-			result = existing
-			return nil
-		}
-		if quote.Model != s.billingModel(input.Provider) {
-			return &APIError{Status: 409, Code: "QUOTE_CHANGED", Message: "模型配置已变化，请重新获取积分试算。"}
-		}
-		ctx, e := s.billingContext(r.Context(), quote)
-		if e != nil {
-			return e
-		}
-		result, workErr = s.generateTraining(ctx, input, identity, quote.SessionID)
-		return workErr
+	s.submitAI(w, r, identity, aiJob{
+		Kind: "training", Resource: "quote:" + strings.ToLower(quoteID),
+		Input: aiInput{QuoteID: strings.ToLower(quoteID), Plan: &GenerationPlan{
+			Input: input, Allocation: input.Allocation, Vocabulary: input.vocabulary,
+		}},
 	})
+}
+
+func (s *Server) runTraining(ctx context.Context, identity Identity, job aiInput) (string, int, error) {
+	input := job.Plan.Input
+	input.Allocation, input.vocabulary = job.Plan.Allocation, job.Plan.Vocabulary
+	quote, err := s.Store.startBillingRun(ctx, job.QuoteID, identity.Owner, input, "", 0)
 	if err != nil {
-		WriteError(w, err)
-		return
+		return "", 0, err
 	}
-	if !locked {
-		WriteError(w, &APIError{Status: 409, Code: "GENERATION_IN_PROGRESS", Message: "这次训练正在生成，请稍候重试同一请求。"})
-		return
+	existing, err := s.Store.GetSession(ctx, quote.SessionID, identity.Owner)
+	if err != nil {
+		return "", 0, err
 	}
-	WriteJSON(w, 201, PublicSession(result))
+	if existing == nil {
+		if quote.Model != s.billingModel(input.Provider) {
+			return "", 0, &APIError{Status: 409, Code: "QUOTE_CHANGED", Message: "模型配置已变化，请重新获取积分试算。"}
+		}
+		ctx, err = s.billingContext(ctx, quote)
+		if err != nil {
+			return "", 0, err
+		}
+		if _, err = s.generateTraining(ctx, input, identity, quote.SessionID); err != nil {
+			return "", 0, err
+		}
+	}
+	return quote.SessionID, http.StatusCreated, nil
 }
 
 func (s *Server) prepareRefillBilling(ctx context.Context, identity Identity, session *Session, quoteID string) (BillingQuote, error) {
@@ -216,38 +204,8 @@ func (s *Server) cancelTrialGeneration(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	locked, err := s.Store.WithGenerationLock(r.Context(), id, identity.Owner, func(ctx context.Context, session *Session) error {
-		rows, e := s.Store.DB.QueryContext(ctx, "SELECT id FROM billing_runs WHERE session_id=$1 AND owner_key=$2 AND status='active'", id, identity.Owner)
-		if e != nil {
-			return e
-		}
-		var ids []string
-		for rows.Next() {
-			var runID string
-			if e = rows.Scan(&runID); e != nil {
-				rows.Close()
-				return e
-			}
-			ids = append(ids, runID)
-		}
-		e = rows.Err()
-		rows.Close()
-		if e != nil {
-			return e
-		}
-		for _, runID := range ids {
-			if e = s.Store.releaseBillingRun(ctx, runID, "user_cancelled"); e != nil {
-				return e
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	if err := s.Store.cancelTraining(r.Context(), strings.ToLower(id), identity.Owner); err != nil {
 		WriteError(w, err)
-		return
-	}
-	if !locked {
-		WriteError(w, &APIError{Status: 409, Message: "本批正在生成，请交付后再暂停后续批次。"})
 		return
 	}
 	session, err := s.Store.GetSession(r.Context(), id, identity.Owner)

@@ -3,7 +3,6 @@ package grammar
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"time"
@@ -44,34 +43,31 @@ func (s *Store) GetExpression(ctx context.Context, id, owner string) (*Expressio
 	return scanExpression(s.orm().QueryRowContext(ctx, `SELECT `+expressionColumns+` FROM expression_practices WHERE id=$1 AND owner_key=$2`, id, owner))
 }
 
-// The connection-scoped lock serializes AI requests from the same learner across
-// processes without holding a row lock or transaction during the model request.
-func (s *Store) withExpressionLock(ctx context.Context, owner string, action func() error) error {
-	conn, err := s.DB.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	var locked bool
-	if err = conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(hashtextextended($1, 0))`, "expression:"+owner).Scan(&locked); err != nil {
-		return err
-	}
-	if !locked {
-		return &APIError{Status: 409, Code: "EXPRESSION_BUSY", Message: "Your scene or feedback is still being prepared. Please retry shortly."}
-	}
-	defer func() {
-		release, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if _, err := conn.ExecContext(release, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, "expression:"+owner); err != nil {
-			// A failed unlock must never return a locked connection to the pool.
-			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
-		}
-	}()
-	return action()
+func (s *Store) reserveExpression(ctx context.Context, owner string, input ExpressionInput) (*ExpressionPractice, error) {
+	return s.reserveScene(ctx, s.orm(), owner, input)
 }
 
-func (s *Store) reserveExpression(ctx context.Context, owner string, input ExpressionInput) (*ExpressionPractice, error) {
-	practice, err := scanExpression(s.orm().QueryRowContext(ctx, `SELECT `+expressionColumns+` FROM expression_practices WHERE owner_key=$1 AND request_id=$2`, owner, input.RequestID))
+// Guest login transfers jobs and scenes together. Serialize just the initial
+// reservation with that transfer so a scene cannot be left on the old guest.
+func (s *Store) reserveQueuedScene(ctx context.Context, job *aiJob) (*ExpressionPractice, error) {
+	tx, err := s.beginORM(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var owner string
+	if err = tx.QueryRowContext(ctx, "SELECT owner_key FROM ai_jobs WHERE id=$1 AND lease_id=$2 FOR UPDATE", job.ID, job.Lease).Scan(&owner); err != nil {
+		return nil, err
+	}
+	practice, err := s.reserveScene(ctx, tx, owner, *job.Input.Scene)
+	if err != nil {
+		return nil, err
+	}
+	return practice, tx.Commit()
+}
+
+func (s *Store) reserveScene(ctx context.Context, db ormConnection, owner string, input ExpressionInput) (*ExpressionPractice, error) {
+	practice, err := scanExpression(db.QueryRowContext(ctx, `SELECT `+expressionColumns+` FROM expression_practices WHERE owner_key=$1 AND request_id=$2`, owner, input.RequestID))
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +78,7 @@ func (s *Store) reserveExpression(ctx context.Context, owner string, input Expre
 		return practice, nil
 	}
 	var count int
-	if err = s.orm().QueryRowContext(ctx, `SELECT count(*) FROM expression_practices WHERE owner_key=$1 AND created_at>now()-interval '24 hours'`, owner).Scan(&count); err != nil {
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM expression_practices WHERE owner_key=$1 AND created_at>now()-interval '24 hours'`, owner).Scan(&count); err != nil {
 		return nil, err
 	}
 	if count >= 20 {
@@ -94,7 +90,7 @@ func (s *Store) reserveExpression(ctx context.Context, owner string, input Expre
 	}
 	practice = &ExpressionPractice{ID: NewID(), Input: input, CreatedAt: time.Now().UTC()}
 	practice.ExpiresAt = practice.CreatedAt.Add(time.Duration(days) * 24 * time.Hour)
-	_, err = s.orm().ExecContext(ctx, `INSERT INTO expression_practices(id,owner_key,request_id,input,created_at,expires_at) VALUES($1,$2,$3,$4::jsonb,$5,$6)`, practice.ID, owner, input.RequestID, jsonValue(input), practice.CreatedAt, practice.ExpiresAt)
+	_, err = db.ExecContext(ctx, `INSERT INTO expression_practices(id,owner_key,request_id,input,created_at,expires_at) VALUES($1,$2,$3,$4::jsonb,$5,$6)`, practice.ID, owner, input.RequestID, jsonValue(input), practice.CreatedAt, practice.ExpiresAt)
 	return practice, err
 }
 

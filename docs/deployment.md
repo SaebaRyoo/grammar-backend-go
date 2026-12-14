@@ -48,6 +48,8 @@ Action 的 `EXCLUDE` 排除 `.env` 和 `.env.*`，不会上传本机配置或覆
 
 首次先发布后端并等待成功，再发布前端。两端随后可以独立发布。后端在共享网络中的别名为 `grammar-api`，前端使用 `http://grammar-api:8080` 连接。后端仅监听宿主机 `127.0.0.1:8080`，前端监听 `127.0.0.1:3001`；Nginx/Caddy 将学习站域名整体代理到 `3001` 并提供 HTTPS。Next.js 提供学习端和 `/admin` 页面，通过同一个 API gateway 转发同源 `/api` 请求；Go 提供 `/api/v1/admin` 管理业务接口与独立管理会话。AI 请求的读取超时建议至少 `240s`。
 
+启用 AI 队列时先完成 `013-ai-jobs.sql` 迁移并更新全部 API，再发布支持轮询的网页和 App。并发配置、重启恢复及排队情况查询见 [AI 队列上线检查](ai-queue-capacity.md#接口与上线检查)。
+
 从旧联合 Compose 切换时，先停止旧的 `web`、`api`、`cleanup`，释放端口并避免重复 worker；保留现有 PostgreSQL 和数据卷。
 
 ## 4. 常用命令

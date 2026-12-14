@@ -4,12 +4,38 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+func TestExpressionMissingMigrationHasSpecificPublicError(t *testing.T) {
+	missingTable := &pgconn.PgError{Code: "42P01", Message: "private schema details"}
+	for _, err := range []error{missingTable, fmt.Errorf("query failed: %w", missingTable)} {
+		response := httptest.NewRecorder()
+		writeExpressionError(response, err)
+		var body struct{ Error, Code string }
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != 503 || body.Code != "EXPRESSION_NOT_READY" || !strings.Contains(body.Error, "初始化") {
+			t.Fatal("missing migration was not identified", response.Code, body)
+		}
+		if strings.Contains(response.Body.String(), missingTable.Message) {
+			t.Fatal("database details leaked to client")
+		}
+	}
+	response := httptest.NewRecorder()
+	writeExpressionError(response, &APIError{Status: 429, Code: "EXPRESSION_LIMIT", Message: "Limit reached."})
+	if response.Code != 429 || !strings.Contains(response.Body.String(), "EXPRESSION_LIMIT") {
+		t.Fatal("unrelated error was changed")
+	}
+}
 
 func expressionTaskFixture() ExpressionTask {
 	return ExpressionTask{Title: "A change of plans", Setting: "Your hike has been cancelled because of rain. Message a friend to arrange an alternative.", Role: "A friend organizing a day out", Audience: "Your hiking partner", Goals: []string{"Explain the change", "Suggest another activity"}, Vocabulary: []ExpressionWord{{"forecast", "weather prediction"}, {"postpone", "move to a later time"}, {"available", "free to meet"}, {"instead", "as an alternative"}, {"indoor activity", "something to do inside"}}}
@@ -93,7 +119,7 @@ func TestExpressionModelSeparatesBriefFromFeedback(t *testing.T) {
 			return
 		}
 		if body.Messages[0].Content == expressionTaskPrompt {
-			if strings.Contains(body.Messages[1].Content, "grammar") || strings.Contains(body.Messages[1].Content, "ruleId") {
+			if !strings.Contains(body.Messages[1].Content, "vocabularySeed") || !strings.Contains(body.Messages[1].Content, "postpone") || strings.Contains(body.Messages[1].Content, "grammar") || strings.Contains(body.Messages[1].Content, "ruleId") {
 				t.Error("generation received a target grammar")
 			}
 			writeExpressionModel(w, expressionTaskFixture())
@@ -107,7 +133,7 @@ func TestExpressionModelSeparatesBriefFromFeedback(t *testing.T) {
 		}
 	}))
 	defer model.Close()
-	g := &Generator{Config: Config{DeepSeekKey: "test-key", DeepSeekBase: model.URL}, ScenarioCards: []ScenarioCard{{Category: "travel", Grammar: []string{"past"}, Goal: "Change plans"}}}
+	g := &Generator{Config: Config{DeepSeekKey: "test-key", DeepSeekBase: model.URL}, Vocabulary: vocabularyCatalog{"travel": {"intermediate": {{Scene: "travel", Unit: 46, Book: "intermediate", Words: []string{"postpone", "available", "forecast"}}}}}}
 	input := ExpressionInput{Topic: "travel", Level: "B1", Provider: "deepseek", Language: "en"}
 	task, err := g.expressionTask(context.Background(), input)
 	if err != nil {
@@ -243,20 +269,33 @@ func TestExpressionLockAndQuotaIntegration(t *testing.T) {
 	ctx := context.Background()
 	owner := "expression-quota-test:" + NewID()
 	defer store.DB.ExecContext(ctx, `DELETE FROM expression_practices WHERE owner_key=$1`, owner)
-	err := store.withExpressionLock(ctx, owner, func() error {
-		if err := store.withExpressionLock(ctx, owner, func() error { t.Error("duplicate owner request acquired the lock"); return nil }); errorStatus(err) != 409 {
-			t.Fatal("simultaneous owner request was not rejected", err)
-		}
-		if err := store.withExpressionLock(ctx, owner+":other", func() error { return nil }); err != nil {
-			t.Fatal("unrelated learner was blocked", err)
-		}
-		return nil
-	})
-	if err != nil {
+	api := NewServer(Config{}, store, &Generator{})
+	defer api.StopAIQueue()
+	defer store.DB.Exec("DELETE FROM ai_jobs WHERE owner_key IN ($1,$2)", owner, owner+":other")
+	job := aiJob{Owner: owner, Kind: "expression", Resource: "expression:" + owner, Input: aiInput{Scene: &ExpressionInput{RequestID: NewID()}}}
+	id, dup, err := api.enqueueAI(ctx, job)
+	if err != nil || dup {
 		t.Fatal(err)
 	}
-	if err = store.withExpressionLock(ctx, owner, func() error { return nil }); err != nil {
-		t.Fatal("owner lock was not released", err)
+	job.Input.Scene.RequestID = NewID()
+	if _, _, e := api.enqueueAI(ctx, job); errorStatus(e) != 409 {
+		t.Fatal("concurrent scene for the same owner allowed", e)
+	}
+	other := job
+	other.Owner += ":other"
+	other.Resource += ":other"
+	if _, _, e := api.enqueueAI(ctx, other); e != nil {
+		t.Fatal("unrelated learner was blocked", e)
+	}
+	claimed, e := api.claimAI(ctx)
+	if e != nil || claimed == nil || claimed.ID != id {
+		t.Fatal("failed claiming oldest job", e)
+	}
+	if e = api.finishAI(ctx, *claimed, "", 0, &APIError{Status: 502, Message: "test"}); e != nil {
+		t.Fatal(e)
+	}
+	if _, dup, e := api.enqueueAI(ctx, job); e != nil || dup {
+		t.Fatal("owner lock was not released", e)
 	}
 	input := ExpressionInput{Topic: "travel", Provider: "deepseek", Level: "B1", Language: "en"}
 	var last *ExpressionPractice
@@ -274,5 +313,23 @@ func TestExpressionLockAndQuotaIntegration(t *testing.T) {
 	input.RequestID = NewID()
 	if _, err = store.reserveExpression(ctx, owner, input); errorStatus(err) != 429 {
 		t.Fatal("new request exceeded the daily scene quota", err)
+	}
+}
+
+func TestExpressionRequiresVocabularyForBuiltInTopics(t *testing.T) {
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeExpressionModel(w, expressionTaskFixture())
+	}))
+	defer model.Close()
+	g := Generator{Config: Config{DeepSeekKey: "test", DeepSeekBase: model.URL}, Vocabulary: vocabularyCatalog{
+		"travel": {"intermediate": {{Scene: "travel", Book: "intermediate", Unit: 47, Words: []string{"boarding pass"}}}},
+	}}
+	input := ExpressionInput{Topic: "travel", Level: "B1", Provider: "deepseek", Language: "en"}
+	if _, err := g.expressionTask(context.Background(), input); errorStatus(err) != 502 {
+		t.Fatalf("unrelated task was accepted: %v", err)
+	}
+	input.Topic, input.CustomTopic = "custom", "travel with a friend"
+	if _, err := g.expressionTask(context.Background(), input); err != nil {
+		t.Fatal(err)
 	}
 }

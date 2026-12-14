@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -52,9 +52,9 @@ func writeAI(t *testing.T, w http.ResponseWriter, questions []wireQuestion) {
 func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 	for _, provider := range []string{"deepseek", "openai"} {
 		t.Run(provider, func(t *testing.T) {
-			calls := 0
+			var calls atomic.Int32
 			server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
+				calls.Add(1)
 				if r.URL.Path != "/chat/completions" {
 					t.Errorf("path %s", r.URL.Path)
 				}
@@ -68,7 +68,7 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 					MaxTokens int `json:"max_tokens"`
 				}
 				json.NewDecoder(r.Body).Decode(&body)
-				if body.MaxTokens != 8700 {
+				if body.MaxTokens != 2700 {
 					t.Errorf("tokens %d", body.MaxTokens)
 				}
 				if !strings.Contains(body.Messages[0].Content, "30%") {
@@ -82,10 +82,11 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 				if user.LongSentencePlan != nil {
 					t.Error("request imposed a long-sentence plan")
 				}
-				if len(user.Allocation) != 1 || user.Allocation[0].Count != 5 {
+				if len(user.Allocation) != 1 || user.Allocation[0].Count != 1 {
 					t.Error("wrong quota")
 				}
-				writeAI(t, w, generationFixtureQuestions(0, 5))
+				index := parseDraft(t, body.Messages[1].Content).index()
+				writeAI(t, w, generationFixtureQuestions(index, index+1))
 			}))
 			defer server.Close()
 			content := generationFixtureContent()
@@ -98,8 +99,8 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(questions) != 5 || calls != 1 {
-				t.Fatalf("questions %d calls %d", len(questions), calls)
+			if len(questions) != 5 || calls.Load() != 5 {
+				t.Fatalf("questions %d calls %d", len(questions), calls.Load())
 			}
 			for _, q := range questions {
 				if q.ID == "" || q.SectionID != "2-1" {
@@ -109,86 +110,69 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 		})
 	}
 }
-func TestAIOnlyRetriesFailedBatch(t *testing.T) {
-	calls := 0
+func TestAIOnlyRetriesTheMalformedQuestion(t *testing.T) {
+	var calls [7]atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		var body struct {
-			Messages []struct {
-				Content string `json:"content"`
-			}
+		d := readDraft(t, r)
+		i := d.index()
+		attempt := calls[i].Add(1)
+		if i >= 5 && len(d.PreviousExamplesToAvoid) < 5 {
+			t.Error("lost earlier examples")
 		}
-		json.NewDecoder(r.Body).Decode(&body)
-		var user struct {
-			Previous []string `json:"previousExamplesToAvoid"`
-		}
-		json.Unmarshal([]byte(body.Messages[1].Content), &user)
-		expected := 0
-		if calls > 1 {
-			expected = 5
-		}
-		if len(user.Previous) != expected {
-			t.Errorf("previous=%d expected%d", len(user.Previous), expected)
-		}
-		if calls == 2 {
-			writeAI(t, w, []wireQuestion{})
+		if i == 6 && attempt == 1 {
+			writeAI(t, w, nil)
 			return
 		}
-		start, end := 0, 5
-		if calls > 1 {
-			start, end = 5, 7
+		if attempt > 1 && d.ValidationReminder == "" {
+			t.Error("missing schema feedback")
 		}
-		writeAI(t, w, generationFixtureQuestions(start, end))
+		writeAI(t, w, generationFixtureQuestions(i, i+1))
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	input := generationFixtureInput()
 	input.Count = 7
 	questions, err := g.Generate(context.Background(), input)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(questions) != 7 {
+		t.Fatalf("questions %d: %v", len(questions), err)
 	}
-	if len(questions) != 7 || calls != 3 {
-		t.Fatalf("questions%d calls%d", len(questions), calls)
+	for i := range calls {
+		want := int32(1)
+		if i == 6 {
+			want++
+		}
+		if calls[i].Load() != want {
+			t.Errorf("position %d generated %d times", i, calls[i].Load())
+		}
 	}
 }
 func TestAIRejectsInvalidOutputWithoutBankFallback(t *testing.T) {
-	calls := 0
-	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; writeAI(t, w, []wireQuestion{}) }))
+	var calls atomic.Int32
+	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); writeAI(t, w, []wireQuestion{}) }))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	if _, err := g.Generate(context.Background(), generationFixtureInput()); err == nil {
 		t.Fatal("invalid model output accepted")
 	}
-	if calls != 2 {
-		t.Fatalf("calls %d", calls)
+	if calls.Load() != 3*maxQuestionAttempts {
+		t.Fatalf("calls %d", calls.Load())
 	}
 	g.Config.DeepSeekKey = ""
 	if _, err := g.Generate(context.Background(), generationFixtureInput()); err == nil {
 		t.Fatal("missing key accepted")
 	}
-	if calls != 2 {
+	if calls.Load() != 3*maxQuestionAttempts {
 		t.Fatal("request made without key")
 	}
 }
 func TestBankCatalogEveryRuleAndScenario(t *testing.T) {
-	data, err := os.ReadFile("../../data/content.json")
+	g, err := LoadGenerator(Config{DataRoot: "../.."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var content Content
-	if err = json.Unmarshal(data, &content); err != nil {
-		t.Fatal(err)
-	}
-	data, err = os.ReadFile("../../data/question-bank.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := Generator{Content: &content}
-	if err = json.Unmarshal(data, &g.Bank); err != nil {
-		t.Fatal(err)
-	}
-	for _, scene := range []string{"work", "life", "gaming", "history"} {
+	content := *g.Content
+	for _, topic := range vocabularyScenes {
+		scene := topic.ID
 		for _, rule := range content.Rules {
 			if rule.AITrainingOnly {
 				input := TrainingInput{RuleIDs: []int{rule.ID}, Scene: scene, Provider: "bank", Count: 3}
@@ -208,8 +192,15 @@ func TestBankCatalogEveryRuleAndScenario(t *testing.T) {
 			if len(questions) != 50 {
 				t.Fatalf("count%d", len(questions))
 			}
+			var words []string
+			for _, unit := range g.Vocabulary[scene][vocabularyBook(rule.Level)] {
+				words = append(words, unit.Words...)
+			}
 			seen := map[string]bool{}
 			for _, q := range questions {
+				if !usesVocabulary(completedExample(q), words) {
+					t.Fatalf("bank word outside %s / %s for rule %d: %s", scene, rule.Level, rule.ID, completedExample(q))
+				}
 				key := fmt.Sprint(q.Sentence, q.Options[q.Answer])
 				if seen[key] {
 					t.Fatalf("duplicate bank %s rule%d", scene, rule.ID)

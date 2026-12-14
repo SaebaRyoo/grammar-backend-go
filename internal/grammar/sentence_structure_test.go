@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -78,18 +79,23 @@ func TestGenerationKeepsQuestionsWithoutInvalidStructure(t *testing.T) {
 		{"missing word label", SentencePart{Text: generationFixtureQuestions(0, 1)[0].Sentence}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			calls := 0
+			var calls atomic.Int32
 			server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				questions := generationFixtureQuestions(0, 3)
+				calls.Add(1)
+				i := readDraft(t, r).index()
+				questions := generationFixtureQuestions(i, i+1)
+				if i != 0 {
+					writeAI(t, w, questions)
+					return
+				}
 				questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{test.part}}
 				writeAI(t, w, questions)
 			}))
 			defer server.Close()
 			g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 			questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-			if err != nil || calls != 1 || len(questions) != 3 {
-				t.Fatalf("optional structure discarded valid exercises: questions=%d calls=%d error=%v", len(questions), calls, err)
+			if err != nil || calls.Load() != 3 || len(questions) != 3 {
+				t.Fatalf("optional structure discarded valid exercises: questions=%d calls=%d error=%v", len(questions), calls.Load(), err)
 			}
 			if questions[0].Structure != nil {
 				t.Fatal("invalid structure was exposed to the learner")
@@ -108,15 +114,15 @@ func TestGenerationKeepsQuestionsWithoutInvalidStructure(t *testing.T) {
 }
 
 func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
-	calls := 0
+	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		if calls == 1 {
-			writeAI(t, w, generationFixtureQuestions(0, 5))
-			return
+		calls.Add(1)
+		d := readDraft(t, r)
+		i := d.index()
+		questions := generationFixtureQuestions(i, i+1)
+		if i == 6 {
+			questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[0].Sentence + " ", Role: "other", Kind: "main_clause"}}}
 		}
-		questions := generationFixtureQuestions(5, 7)
-		questions[1].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[1].Sentence + " ", Role: "other", Kind: "main_clause"}}}
 		writeAI(t, w, questions)
 	}))
 	defer server.Close()
@@ -128,8 +134,8 @@ func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := g.GenerateNext(context.Background(), input, initial)
-	if err != nil || len(initial) != 5 || len(next) != 2 || calls != 2 {
-		t.Fatalf("refill discarded valid exercises: initial=%d next=%d calls=%d error=%v", len(initial), len(next), calls, err)
+	if err != nil || len(initial) != 5 || len(next) != 2 || calls.Load() != 7 {
+		t.Fatalf("refill discarded valid exercises: initial=%d next=%d calls=%d error=%v", len(initial), len(next), calls.Load(), err)
 	}
 	if next[1].Structure != nil || next[0].Structure == nil {
 		t.Fatal("only the invalid annotation should be omitted")
@@ -137,26 +143,36 @@ func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
 }
 
 func TestInvalidQuestionsStillFailWithOptionalStructure(t *testing.T) {
-	calls := 0
+	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		questions := generationFixtureQuestions(0, 3)
+		calls.Add(1)
+		i := readDraft(t, r).index()
+		questions := generationFixtureQuestions(i, i+1)
+		if i != 0 {
+			writeAI(t, w, questions)
+			return
+		}
 		questions[0].Answer = answerIndex(4)
 		questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: "misaligned", Role: "subject"}}}
 		writeAI(t, w, questions)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
-	if _, err := g.GenerateInitial(context.Background(), generationFixtureInput()); err == nil || calls != 2 {
-		t.Fatalf("invalid answer accepted: calls=%d error=%v", calls, err)
+	if qs, err := g.GenerateInitial(context.Background(), generationFixtureInput()); err != nil || len(qs) != 2 || calls.Load() != 2+maxQuestionAttempts {
+		t.Fatalf("invalid answer accepted: calls=%d error=%v", calls.Load(), err)
 	}
 }
 
 func TestGenerationNormalizesUnlabelledPunctuationWithoutRetry(t *testing.T) {
-	calls := 0
+	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		questions := generationFixtureQuestions(0, 3)
+		calls.Add(1)
+		i := readDraft(t, r).index()
+		questions := generationFixtureQuestions(i, i+1)
+		if i != 0 {
+			writeAI(t, w, questions)
+			return
+		}
 		// A real provider response omitted role only on the final period. The
 		// source and all meaningful labels were otherwise present.
 		questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{
@@ -168,8 +184,8 @@ func TestGenerationNormalizesUnlabelledPunctuationWithoutRetry(t *testing.T) {
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-	if err != nil || calls != 1 || len(questions) != 3 {
-		t.Fatalf("neutral punctuation caused a discarded batch: questions=%d calls=%d error=%v", len(questions), calls, err)
+	if err != nil || calls.Load() != 3 || len(questions) != 3 {
+		t.Fatalf("neutral punctuation caused a discarded batch: questions=%d calls=%d error=%v", len(questions), calls.Load(), err)
 	}
 	if part := questions[0].Structure.Sentence[1]; part.Text != "." || part.Role != "other" || part.Kind != "" {
 		t.Fatalf("punctuation was not stored neutrally: %+v", part)

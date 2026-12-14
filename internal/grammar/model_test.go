@@ -63,3 +63,40 @@ func writeReviewAI(t *testing.T, w http.ResponseWriter, reviews []questionReview
 		"usage":   map[string]int{"prompt_tokens": 100, "completion_tokens": 10},
 	})
 }
+
+type draftRequest struct {
+	Scenario                string
+	ScenarioPlan            []plannedScenario
+	Lessons                 []generationRule
+	QuestionAllocation      []RuleAllocation
+	PreviousExamplesToAvoid []string
+	RejectedQuestions       []rejectedQuestion
+	ValidationReminder      string
+}
+
+func readDraft(t *testing.T, r *http.Request) draftRequest {
+	t.Helper()
+	var body struct{ Messages []struct{ Content string } }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) != 2 {
+		t.Errorf("bad generation payload: %v", err)
+		return draftRequest{ScenarioPlan: []plannedScenario{{}}}
+	}
+	return parseDraft(t, body.Messages[1].Content)
+}
+
+func parseDraft(t *testing.T, text string) draftRequest {
+	t.Helper()
+	var d draftRequest
+	if err := json.Unmarshal([]byte(text), &d); err != nil || len(d.ScenarioPlan) != 1 || len(d.Lessons) != 1 || len(d.Lessons[0].Sections) != 1 || len(d.QuestionAllocation) != 1 || d.QuestionAllocation[0].Count != 1 {
+		t.Errorf("expected a single assigned slot: %v", err)
+		return draftRequest{ScenarioPlan: []plannedScenario{{}}}
+	}
+	return d
+}
+func (d draftRequest) index() int { return d.ScenarioPlan[0].QuestionIndex }
+
+func draftFixture(t *testing.T, r *http.Request) []wireQuestion {
+	t.Helper()
+	index := readDraft(t, r).index()
+	return generationFixtureQuestions(index, index+1)
+}

@@ -3,47 +3,10 @@ package grammar
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"errors"
-	"time"
 
 	"gorm.io/gorm"
 )
-
-// WithGenerationLock serializes model calls across API processes, without holding
-// the session row lock used to grade answers. PostgreSQL releases the advisory
-// lock on connection failure, so an interrupted request can be retried safely.
-func (s *Store) WithGenerationLock(ctx context.Context, id, owner string, work func(context.Context, *Session) error) (bool, error) {
-	conn, err := s.DB.Conn(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer conn.Close()
-	key := "generation:" + id
-	var locked bool
-	if err = conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(hashtext($1))`, key).Scan(&locked); err != nil {
-		return false, err
-	}
-	if !locked {
-		return false, nil
-	}
-	defer func() {
-		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if _, unlockErr := conn.ExecContext(unlockCtx, `SELECT pg_advisory_unlock(hashtext($1))`, key); unlockErr != nil {
-			// Never return a possibly locked connection to the pool.
-			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
-		}
-	}()
-	session, err := s.GetSession(ctx, id, owner)
-	if err != nil {
-		return true, err
-	}
-	if session == nil {
-		return true, &APIError{Status: 404, Message: "Session not found."}
-	}
-	return true, work(ctx, session)
-}
 
 func (s *Store) SetGenerationState(ctx context.Context, id, owner, status, message string) error {
 	switch status {
@@ -71,6 +34,11 @@ func (s *Store) SetGenerationState(ctx context.Context, id, owner, status, messa
 // AppendGenerated commits a validated batch exactly once, checking its starting
 // offset under the same session row lock used by grading and expiry cleanup.
 func (s *Store) AppendGenerated(ctx context.Context, id, owner string, expectedCount int, questions []Exercise) error {
+	return s.appendGenerated(ctx, id, owner, expectedCount, generatedBatch{questions: questions})
+}
+
+func (s *Store) appendGenerated(ctx context.Context, id, owner string, expectedCount int, batch generatedBatch) error {
+	questions := batch.questions
 	if expectedCount < 0 || len(questions) == 0 {
 		return &APIError{Status: 409, Message: "There is no question batch to append."}
 	}
@@ -112,7 +80,20 @@ func (s *Store) AppendGenerated(ctx context.Context, id, owner string, expectedC
 		if count+len(questions) == session.QuestionCount {
 			status = "complete"
 		}
-		if err = db.Table("training_sessions").Where("id=?", id).Updates(map[string]any{"generation_status": status, "generation_error": ""}).Error; err != nil {
+		updates := map[string]any{"generation_status": status, "generation_error": ""}
+		// Persist the remaining positions in the same transaction as the
+		// approved questions and ledger entry. A stale cursor cannot overwrite it.
+		if session.GenerationPlan != nil {
+			if batch.remaining != nil && len(batch.remaining) != session.QuestionCount-count-len(questions) {
+				return &APIError{Status: 409, Message: "The remaining question plan is inconsistent."}
+			}
+			session.GenerationPlan.Remaining = batch.remaining
+			if len(session.GenerationPlan.Vocabulary) == 0 {
+				session.GenerationPlan.Vocabulary = batch.vocabulary
+			}
+			updates["generation_plan"] = gorm.Expr("?::jsonb", jsonValue(session.GenerationPlan))
+		}
+		if err = db.Table("training_sessions").Where("id=?", id).Updates(updates).Error; err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE training_sessions SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND (SELECT COUNT(*) FROM training_questions WHERE session_id=$1)>=question_count AND (SELECT COUNT(*) FROM training_attempts WHERE session_id=$1)>=question_count`, id)

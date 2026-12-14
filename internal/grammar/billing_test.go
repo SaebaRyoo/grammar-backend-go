@@ -78,6 +78,7 @@ func cleanupBillingOwner(t *testing.T, store *Store, owners ...string) {
 	t.Cleanup(func() {
 		for _, owner := range owners {
 			for _, statement := range []string{
+				"DELETE FROM ai_jobs WHERE owner_key=$1",
 				"DELETE FROM billing_usage WHERE run_id IN (SELECT id FROM billing_runs WHERE owner_key=$1)",
 				"DELETE FROM billing_ledger WHERE owner_key=$1",
 				"DELETE FROM billing_runs WHERE owner_key=$1",
@@ -106,14 +107,11 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	ctx := context.Background()
 	var calls atomic.Int32
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch calls.Add(1) {
-		case 1:
+		if calls.Add(1) == 1 {
 			billingTestAI(t, w, nil)
-		case 2:
-			billingTestAI(t, w, generationFixtureQuestions(0, 5))
-		default:
-			billingTestAI(t, w, generationFixtureQuestions(5, 7))
+			return
 		}
+		billingTestAI(t, w, draftFixture(t, r))
 	}))
 	defer model.Close()
 	cfg := Config{DeepSeekKey: "test-key", DeepSeekBase: model.URL, DeepSeekModel: "billing-" + NewID()}
@@ -172,11 +170,11 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	if err = json.Unmarshal(billingTestCall(t, h, "training", trialCreate(input, quote.ID), "", guest, 201), &session); err != nil {
 		t.Fatal(err)
 	}
-	if session.Billing == nil || session.Billing.Settled != 10 || session.Billing.Held != 4 || calls.Load() != 2 {
+	if session.Billing == nil || session.Billing.Settled != 10 || session.Billing.Held != 4 || calls.Load() != 6 {
 		t.Fatal("initial batch did not settle exactly once", session.Billing, calls.Load())
 	}
 	billingTestCall(t, h, "training", trialCreate(input, quote.ID), "", guest, 201)
-	if calls.Load() != 2 {
+	if calls.Load() != 6 {
 		t.Fatal("retry generated or charged another session")
 	}
 	billingTestCall(t, h, "training", trialCreate(trialInput(8), quote.ID), "", guest, 409)
@@ -184,11 +182,11 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 		billingTestCall(t, h, "training/"+session.ID+"/billing/cancel", map[string]any{}, "", guest, 200)
 	}
 	billingTestCall(t, h, "training", trialCreate(input, quote.ID), "", guest, 201)
-	if calls.Load() != 2 {
+	if calls.Load() != 6 {
 		t.Fatal("retrying a saved but paused training generated a second session")
 	}
 	billingTestCall(t, h, "training/"+session.ID+"/refill", map[string]any{"generatedCount": 5}, "", guest, 200)
-	if calls.Load() != 2 {
+	if calls.Load() != 6 {
 		t.Fatal("released budget triggered model generation without confirmation")
 	}
 	var tail BillingQuote
@@ -202,7 +200,7 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	if err = json.Unmarshal(early, &session); err != nil {
 		t.Fatal(err)
 	}
-	if session.Billing.NeedsConfirmation || session.Billing.Held != 7 || calls.Load() != 2 {
+	if session.Billing.NeedsConfirmation || session.Billing.Held != 7 || calls.Load() != 6 {
 		t.Fatal("early confirmation generated unnecessary questions", session.Billing, calls.Load())
 	}
 	for _, q := range session.Questions[:3] {
@@ -215,7 +213,7 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 		t.Fatal("resume settlement was inconsistent", session.Billing)
 	}
 	billingTestCall(t, h, "training/"+session.ID+"/refill", map[string]any{"generatedCount": 5, "quoteId": tail.ID}, "", guest, 200)
-	if calls.Load() != 3 {
+	if calls.Load() != 8 {
 		t.Fatal("duplicate refill called model")
 	}
 	var consumed, reserved, released int
@@ -229,11 +227,11 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	if err = store.DB.QueryRow("SELECT SUM(cost_micros),COUNT(*),COUNT(*) FILTER(WHERE delivered) FROM billing_usage WHERE session_id=$1", session.ID).Scan(&cost, &attempts, &delivered); err != nil {
 		t.Fatal(err)
 	}
-	if cost != 11300 || attempts != 5 || delivered != 4 {
+	if cost != 30800 || attempts != 15 || delivered != 14 {
 		t.Fatal("retry costs were lost or cache was double-counted", cost, attempts, delivered)
 	}
 	var reviews int
-	if err := store.DB.QueryRow("SELECT COUNT(*) FROM billing_usage WHERE session_id=$1 AND purpose='review'", session.ID).Scan(&reviews); err != nil || reviews != 2 {
+	if err := store.DB.QueryRow("SELECT COUNT(*) FROM billing_usage WHERE session_id=$1 AND purpose='review'", session.ID).Scan(&reviews); err != nil || reviews != 7 {
 		t.Fatal("independent review usage was not recorded", reviews, err)
 	}
 	var overview struct {
@@ -250,7 +248,7 @@ func TestTrialBillingLocksPricesSettlesBatchesAndMovesGuestHistory(t *testing.T)
 	for _, item := range overview.Costs {
 		if item.Model == cfg.DeepSeekModel {
 			found = true
-			if item.Cost != 11300 || item.Unpriced != 0 {
+			if item.Cost != 30800 || item.Unpriced != 0 {
 				t.Fatal("cost report is wrong", item)
 			}
 		}
@@ -298,7 +296,7 @@ func TestTrialBillingFailureReleasesAllAndQuoteRetriesAreSerialized(t *testing.T
 			close(started)
 			<-release
 		}
-		billingTestAI(t, w, generationFixtureQuestions(0, 3))
+		billingTestAI(t, w, draftFixture(t, r))
 	}))
 	defer model.Close()
 	defer func() {
@@ -342,10 +340,10 @@ func TestTrialBillingFailureReleasesAllAndQuoteRetriesAreSerialized(t *testing.T
 		t.Fatal(first.Code, first.Body.String())
 	}
 	billingTestCall(t, h, "training", trialCreate(input, quote.ID), "", guest, 201)
-	if calls.Load() != 1 {
+	if calls.Load() != 3 {
 		t.Fatal("concurrent confirmation generated twice")
 	}
-	// Both validation attempts fail for the next operation.
+	// All individual validation attempts fail for the next operation.
 	server.Generator.Client = &http.Client{Transport: billingInvalidTransport{t: t}}
 	var failedQuote BillingQuote
 	if err := json.Unmarshal(billingTestCall(t, h, "billing/quotes", input, "", guest, 201), &failedQuote); err != nil {

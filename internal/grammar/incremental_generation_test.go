@@ -2,10 +2,9 @@ package grammar
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
-	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -42,46 +41,21 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := 0
+	var calls atomic.Int32
 	examples := incrementalExamples()
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Messages []struct {
-				Content string `json:"content"`
-			} `json:"messages"`
+		d := readDraft(t, r)
+		calls.Add(1)
+		i := d.index()
+		rule := plan[i/5].ruleOrder[i%5]
+		if d.QuestionAllocation[0].RuleID != rule || len(d.PreviousExamplesToAvoid) < i/5*5 {
+			t.Errorf("lost original plan or prior examples at %d", i)
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Fatal(err)
-		}
-		var data struct {
-			Allocation []RuleAllocation `json:"questionAllocation"`
-			Previous   []string         `json:"previousExamplesToAvoid"`
-		}
-		if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil {
-			t.Fatal(err)
-		}
-		if calls >= len(plan) {
-			t.Error("requested more batches than planned")
-			return
-		}
-		batch := plan[calls]
-		if !reflect.DeepEqual(data.Allocation, batch.Allocation) {
-			t.Errorf("allocation changed: %+v", data.Allocation)
-		}
-		if len(data.Previous) != calls*5 {
-			t.Errorf("previous examples %d, want %d", len(data.Previous), calls*5)
-		}
-		qs := []wireQuestion{}
-		index := calls * 5
-		for _, allocation := range data.Allocation {
-			for n := 0; n < allocation.Count; n++ {
-				first, rest, _ := strings.Cut(examples[index], " ")
-				qs = append(qs, wireQuestion{RuleID: allocation.RuleID, SectionID: map[int]string{2: "2-1", 3: "3-1"}[allocation.RuleID], Sentence: "___ " + rest, Options: []string{first, "incorrect one", "incorrect two", "incorrect three"}, Answer: answerIndex(0), Explanation: "The main clause retains the intended grammatical relationship. 主句保留了要求的语法关系。"})
-				index++
-			}
-		}
-		calls++
-		writeAI(t, w, qs)
+		first, rest, _ := strings.Cut(examples[i], " ")
+		q := generationFixtureQuestions(0, 1)[0]
+		q.RuleID, q.SectionID = rule, d.Lessons[0].Sections[0].SectionID
+		q.Sentence, q.Options[0] = "___ "+rest, first
+		writeAI(t, w, []wireQuestion{q})
 	}))
 	defer server.Close()
 	g := &Generator{Content: content, Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -89,8 +63,8 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls != 1 || len(accepted) != 5 {
-		t.Fatalf("initial request generated too much: calls%d questions%d", calls, len(accepted))
+	if calls.Load() != 5 || len(accepted) != 5 {
+		t.Fatalf("initial request generated too much: calls%d questions%d", calls.Load(), len(accepted))
 	}
 	for len(accepted) < input.Count {
 		next, err := g.GenerateNext(context.Background(), input, accepted)
@@ -102,8 +76,8 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 		}
 		accepted = append(accepted, next...)
 	}
-	if calls != 4 {
-		t.Fatalf("expected four batch requests, got %d", calls)
+	if calls.Load() != 20 {
+		t.Fatalf("expected one request per position, got %d", calls.Load())
 	}
 	counts := map[int]int{}
 	ids := map[string]bool{}
@@ -117,7 +91,7 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	if counts[2] != 13 || counts[3] != 7 {
 		t.Fatalf("lost global quota: %v", counts)
 	}
-	if next, err := g.GenerateNext(context.Background(), input, accepted); err != nil || len(next) != 0 || calls != 4 {
+	if next, err := g.GenerateNext(context.Background(), input, accepted); err != nil || len(next) != 0 || calls.Load() != 20 {
 		t.Fatalf("completed plan generated again: %v", err)
 	}
 }
@@ -148,40 +122,20 @@ func TestIncrementalGenerationRejectsCorruptOrChangedPrefixesBeforeAI(t *testing
 func TestIncrementalNextRetriesOnlyThePendingShortBatch(t *testing.T) {
 	input := generationFixtureInput()
 	input.Count = 7
-	calls := 0
+	var calls atomic.Int32
+	var retry atomic.Bool
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Messages []struct {
-				Content string `json:"content"`
-			} `json:"messages"`
+		d := readDraft(t, r)
+		i := d.index()
+		calls.Add(1)
+		if i >= 5 && len(d.PreviousExamplesToAvoid) < 5 {
+			t.Error("lost accepted questions on refill")
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Error(err)
+		if i == 5 && !retry.Swap(true) {
+			writeAI(t, w, nil)
 			return
 		}
-		var data struct {
-			Previous []string `json:"previousExamplesToAvoid"`
-		}
-		if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil {
-			t.Error(err)
-			return
-		}
-		calls++
-		if calls == 1 {
-			if len(data.Previous) != 0 {
-				t.Error("initial request included a saved batch")
-			}
-			writeAI(t, w, generationFixtureQuestions(0, 5))
-			return
-		}
-		if len(data.Previous) != 5 {
-			t.Errorf("lost accepted examples during retry: %d", len(data.Previous))
-		}
-		if calls == 2 {
-			writeAI(t, w, []wireQuestion{})
-			return
-		}
-		writeAI(t, w, generationFixtureQuestions(5, 7))
+		writeAI(t, w, generationFixtureQuestions(i, i+1))
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -193,8 +147,8 @@ func TestIncrementalNextRetriesOnlyThePendingShortBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first) != 5 || len(next) != 2 || calls != 3 {
-		t.Fatalf("first%d next%d calls%d", len(first), len(next), calls)
+	if len(first) != 5 || len(next) != 2 || calls.Load() != 8 {
+		t.Fatalf("first%d next%d calls%d", len(first), len(next), calls.Load())
 	}
 	for _, old := range first {
 		for _, fresh := range next {

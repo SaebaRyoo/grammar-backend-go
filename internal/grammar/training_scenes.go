@@ -11,18 +11,16 @@ func normalizeSceneSelection(input *TrainingInput) error {
 	if len(selected) == 0 && input.Scene != "" {
 		selected = []string{input.Scene}
 	}
-	if len(selected) == 0 || len(selected) > 5 {
-		return bad("Select between one and five scenarios.")
+	if len(selected) == 0 || len(selected) > len(vocabularyScenes)+1 {
+		return bad("Choose at least one valid scenario.")
 	}
 	seen := map[string]bool{}
 	ids := []string{}
 	custom := false
 	for _, id := range selected {
-		switch id {
-		case "work", "life", "gaming", "history":
-		case "custom":
+		if id == "custom" {
 			custom = true
-		default:
+		} else if sceneLabel(id) == "" {
 			return bad("Choose valid scenarios.")
 		}
 		if !seen[id] {

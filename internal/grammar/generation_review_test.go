@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func reviewFixture(index int, valid ...int) questionReview {
@@ -42,12 +43,14 @@ func TestContentReviewDetectsWrongAnswersAmbiguityAndFalseExplanation(t *testing
 	reports := []questionReview{reviewFixture(0, 0), reviewFixture(1, 1, 2), reviewFixture(2, 0)}
 	reports[0].ExplanationConsistent = boolPointer(false)
 	reports[0].Feedback = "The ordinal must precede the noun. The explanation invents an article before the blank."
-	issues, err := validateQuestionReviews(reviewJSON(t, reports), questions, []int{0, 1, 2})
-	if err != nil || len(issues) != 2 || issues[0].Index != 0 || issues[1].Index != 1 {
-		t.Fatalf("wrong answer or ambiguous question passed: %+v %v", issues, err)
+	for i, q := range questions {
+		reason, err := validateQuestionReview(reviewJSON(t, reports[i:i+1]), q, i)
+		if err != nil || (reason != "") != (i < 2) {
+			t.Fatalf("unexpected review for question %d: %s %v", i, reason, err)
+		}
 	}
-	options := reviewInput(questions, []int{0})[0].Options
-	payload, _ := json.Marshal(reviewInput(questions, []int{0}))
+	options := reviewInput(questions[0], 0).Options
+	payload, _ := json.Marshal(reviewInput(questions[0], 0))
 	if strings.Contains(string(payload), "authorAnswer") || strings.Contains(string(payload), "\"answer\"") {
 		t.Fatal("reviewer received the author's answer key")
 	}
@@ -57,14 +60,14 @@ func TestContentReviewDetectsWrongAnswersAmbiguityAndFalseExplanation(t *testing
 	}
 	// Correct indexing alone cannot make a false explanation acceptable.
 	questions[0].Answer = 0
-	issues, err = validateQuestionReviews(reviewJSON(t, reports[:1]), questions, []int{0})
-	if err != nil || len(issues) != 1 {
-		t.Fatal("inconsistent explanation passed", issues, err)
+	reason, err := validateQuestionReview(reviewJSON(t, reports[:1]), questions[0], 0)
+	if err != nil || reason == "" {
+		t.Fatal("inconsistent explanation passed", reason, err)
 	}
 }
 
 func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
-	questions := []Exercise{{Answer: 0}}
+	q := Exercise{Answer: 0}
 	for _, change := range []func(*questionReview){
 		func(r *questionReview) { r.Index = nil },
 		func(r *questionReview) { r.Index = answerIndex(9) },
@@ -77,131 +80,138 @@ func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
 	} {
 		report := reviewFixture(0, 0)
 		change(&report)
-		if _, err := validateQuestionReviews(reviewJSON(t, []questionReview{report}), questions, []int{0}); err == nil {
+		if _, err := validateQuestionReview(reviewJSON(t, []questionReview{report}), q, 0); err == nil {
 			t.Fatal("incomplete review was accepted", report)
 		}
 	}
 	report := reviewFixture(0, 0)
 	report.Options[1].Verdict = "uncertain"
-	issues, err := validateQuestionReviews(reviewJSON(t, []questionReview{report}), questions, []int{0})
-	if err != nil || len(issues) != 1 {
-		t.Fatal("uncertain alternative was accepted", issues, err)
+	reason, err := validateQuestionReview(reviewJSON(t, []questionReview{report}), q, 0)
+	if err != nil || reason == "" {
+		t.Fatal("uncertain alternative was accepted", reason, err)
 	}
 }
 
 func TestGenerationReviewsAndRepairsOnlyRejectedQuestions(t *testing.T) {
-	phases := []string{}
+	var drafts, reviews [3]atomic.Int32
+	// Do not release draft 0 until slot 1 has been reviewed, rejected twice,
+	// rewritten and reviewed again. A batch barrier here would deadlock.
+	approved := make(chan struct{})
 	original := generationFixtureQuestions(0, 3)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Messages []struct{ Content string }
-		}
+		var body struct{ Messages []struct{ Content string } }
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if body.Messages[0].Content == questionReviewPrompt {
-			phases = append(phases, "review")
 			var data struct{ Questions []reviewQuestion }
 			_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
-			if len(phases) == 2 {
-				if len(data.Questions) != 3 || data.Questions[1].Options[0].Sentence != completedExample(Exercise{Sentence: original[1].Sentence, Options: original[1].Options, Answer: 0}) {
-					t.Error("review skipped completed alternatives")
-				}
-				reports := []questionReview{reviewFixture(0, 0), reviewFixture(1, 0, 1), reviewFixture(2, 0)}
-				writeReviewAI(t, w, reports)
+			if len(data.Questions) != 1 {
+				t.Error("review request should contain one draft")
 				return
 			}
-			if len(data.Questions) != 1 || data.Questions[0].Index != 1 {
-				t.Error("unchanged questions were reviewed again", data)
+			q := data.Questions[0]
+			i := q.Index
+			pass := reviews[i].Add(1)
+			if i == 1 && pass == 1 && q.Options[0].Sentence != completedExample(Exercise{Sentence: original[i].Sentence, Options: original[i].Options, Answer: 0}) {
+				t.Error("review skipped completed alternatives")
 			}
-			writeReviewAI(t, w, []questionReview{reviewFixture(1, 0)})
+			if i == 1 && pass < 3 {
+				writeReviewAI(t, w, []questionReview{reviewFixture(i, 0, 1)})
+				return
+			}
+			if i == 1 && pass == 3 {
+				close(approved)
+			}
+			writeReviewAI(t, w, []questionReview{reviewFixture(i, 0)})
 			return
 		}
-		phases = append(phases, "generation")
-		if len(phases) == 1 {
-			writeAI(t, w, original)
-			return
+		d := parseDraft(t, body.Messages[1].Content)
+		i := d.index()
+		attempt := drafts[i].Add(1)
+		if i == 0 {
+			select {
+			case <-approved:
+			case <-time.After(4 * time.Second):
+				t.Error("another draft blocked review and retry")
+			}
 		}
-		var data struct {
-			Rejected   []rejectedQuestion `json:"rejectedQuestions"`
-			Plan       []plannedScenario  `json:"scenarioPlan"`
-			Allocation []RuleAllocation   `json:"questionAllocation"`
-			Previous   []string           `json:"previousExamplesToAvoid"`
+		source := i
+		if attempt > 1 {
+			if i != 1 || len(d.RejectedQuestions) != 1 || d.RejectedQuestions[0].Index != 1 || !strings.Contains(d.RejectedQuestions[0].Feedback, "valid option indices [0 1]") {
+				t.Errorf("repair lost its target or feedback: %+v", d)
+			}
+			source = int(attempt) + 1
 		}
-		_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
-		if len(data.Rejected) != 1 || data.Rejected[0].Index != 1 || len(data.Plan) != 1 ||
-			data.Plan[0].QuestionIndex != 1 || data.Allocation[0].Count != 1 || len(data.Previous) != 2 {
-			t.Error("repair changed the accepted slots or their plan", data)
-		}
-		replacement := generationFixtureQuestions(3, 4)
-		replacement[0].QuestionIndex = answerIndex(1)
-		writeAI(t, w, replacement)
+		draft := generationFixtureQuestions(source, source+1)
+		draft[0].QuestionIndex = answerIndex(i)
+		writeAI(t, w, draft)
 	}))
 	defer server.Close()
-	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
-	questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-	if err != nil || len(questions) != 3 {
-		t.Fatal("review and repair failed", questions, err)
+	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
+	qs, err := g.GenerateInitial(context.Background(), generationFixtureInput())
+	if err != nil || len(qs) != 3 {
+		t.Fatalf("failed repair: %v, %v", qs, err)
 	}
-	if !reflect.DeepEqual(phases, []string{"generation", "review", "generation", "review"}) {
-		t.Fatal("missing independent review", phases)
+	for i, want := range []int32{1, 3, 1} {
+		if drafts[i].Load() != want || reviews[i].Load() != want {
+			t.Errorf("unexpected requests for %d: %d drafts %d reviews", i, drafts[i].Load(), reviews[i].Load())
+		}
 	}
-	if questions[0].Sentence != original[0].Sentence || questions[2].Sentence != original[2].Sentence ||
-		questions[1].Sentence != generationFixtureQuestions(3, 4)[0].Sentence {
-		t.Fatal("accepted questions changed or rejected question survived", questions)
+	if qs[0].Sentence != original[0].Sentence || qs[2].Sentence != original[2].Sentence || qs[1].Sentence != generationFixtureQuestions(4, 5)[0].Sentence {
+		t.Fatal("rejected draft survived or response order changed")
 	}
 }
 
 func TestUnavailableReviewDoesNotPublishOrRegenerateUncheckedQuestions(t *testing.T) {
 	for _, malformed := range []bool{false, true} {
-		generationCalls, reviewCalls := 0, 0
+		var drafts, reviews atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var body struct{ Messages []struct{ Content string } }
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if body.Messages[0].Content != questionReviewPrompt {
-				generationCalls++
-				questions := generationFixtureQuestions(0, 3)
-				if generationCalls > 1 {
-					for index := range questions {
-						questions[index].QuestionIndex = answerIndex(index)
-					}
-				}
-				writeAI(t, w, questions)
+				drafts.Add(1)
+				i := parseDraft(t, body.Messages[1].Content).index()
+				writeAI(t, w, generationFixtureQuestions(i, i+1))
 				return
 			}
-			reviewCalls++
+			reviews.Add(1)
 			if malformed {
 				writeAI(t, w, nil)
-			} else {
-				writeReviewAI(t, w, []questionReview{reviewFixture(0, 0, 1), reviewFixture(1, 0, 1), reviewFixture(2, 0, 1)})
+				return
 			}
+			var data struct{ Questions []reviewQuestion }
+			_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
+			writeReviewAI(t, w, []questionReview{reviewFixture(data.Questions[0].Index, 0, 1)})
 		}))
-		g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
+		g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
 		questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
 		server.Close()
 		if err == nil || len(questions) != 0 {
 			t.Fatal("unchecked questions were published", questions)
 		}
-		if malformed && (generationCalls != 1 || reviewCalls != 2) {
-			t.Fatal("review failure regenerated the draft", generationCalls, reviewCalls)
+		if malformed && (drafts.Load() != 3 || reviews.Load() != 6) {
+			t.Fatal("review failure regenerated the draft", drafts.Load(), reviews.Load())
 		}
-		if !malformed && (generationCalls != 2 || reviewCalls != 2) {
-			t.Fatal("repeated review rejection was bypassed", generationCalls, reviewCalls)
+		if !malformed && (drafts.Load() != 3*maxQuestionAttempts || reviews.Load() != drafts.Load()) {
+			t.Fatal("repeated review rejection was bypassed", drafts.Load(), reviews.Load())
 		}
 	}
 }
 
 func TestReviewAndRepairPreserveQuestionIndicesAndAssignments(t *testing.T) {
-	original := generationFixtureQuestions(0, 3)
-	for _, replacement := range []wireQuestion{
-		original[1],
-		{QuestionIndex: answerIndex(0), RuleID: 2, SectionID: "2-1"},
-		{QuestionIndex: answerIndex(1), RuleID: 2, SectionID: "2-2"},
+	job := questionJob{scene: plannedScenario{QuestionIndex: 1}, lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}}}
+	for _, change := range []func(*wireQuestion){
+		func(q *wireQuestion) { q.QuestionIndex = answerIndex(0) },
+		func(q *wireQuestion) { q.RuleID = 3 },
+		func(q *wireQuestion) { q.SectionID = "2-2" },
 	} {
-		if _, err := mergeQuestionRepairs(original, []wireQuestion{replacement}, []reviewIssue{{Index: 1}}); err == nil {
-			t.Fatal("repair changed an accepted slot or assignment", replacement)
+		q := generationFixtureQuestions(0, 1)[0]
+		change(&q)
+		if _, err := job.validate(q); err == nil {
+			t.Fatal("repair changed an accepted slot or assignment", q)
 		}
 	}
 	q := Exercise{Sentence: "Choose the correct sentence.", Options: []string{"They work.", "They works.", "They working.", "They working now."}, Answer: 0}
-	if reviewInput([]Exercise{q}, []int{0})[0].Options[1].Sentence != q.Options[1] {
+	if reviewInput(q, 0).Options[1].Sentence != q.Options[1] {
 		t.Fatal("sentence-selection review rewrote an option")
 	}
 	if !strings.Contains(questionReviewPrompt, "accepted alternative") {

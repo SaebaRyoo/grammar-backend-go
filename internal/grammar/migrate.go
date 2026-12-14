@@ -109,8 +109,8 @@ func (s *Store) Migrate(ctx context.Context, dataRoot string) error {
 			return err
 		}
 	}
-	for _, scene := range [][2]string{{"work", "Work"}, {"life", "Everyday life"}, {"gaming", "Gaming"}, {"history", "History"}} {
-		if err = tx.db.Table("training_scenes").Clauses(clause.OnConflict{DoNothing: true}).Create(map[string]any{"id": scene[0], "label": scene[1], "description": scene[1]}).Error; err != nil {
+	for _, scene := range vocabularyScenes {
+		if err = tx.db.Table("training_scenes").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{"label", "description"})}).Create(map[string]any{"id": scene.ID, "label": scene.Label, "description": scene.Zh}).Error; err != nil {
 			return err
 		}
 	}

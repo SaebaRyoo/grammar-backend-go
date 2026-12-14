@@ -13,14 +13,12 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 	ctx := context.Background()
 	var calls atomic.Int32
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch calls.Add(1) {
-		case 1:
-			billingTestAI(t, w, generationFixtureQuestions(0, 5))
-		case 2, 3:
+		call := calls.Add(1)
+		if call > 5 && call <= 5+2*maxQuestionAttempts {
 			billingTestAI(t, w, nil)
-		default:
-			billingTestAI(t, w, generationFixtureQuestions(5, 7))
+			return
 		}
+		billingTestAI(t, w, draftFixture(t, r))
 	}))
 	defer model.Close()
 	cfg := Config{DeepSeekKey: "test-key", DeepSeekBase: model.URL, DeepSeekModel: "resume-" + NewID()}
@@ -44,7 +42,7 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 	}
 	decode(billingTestCall(t, h, "training", trialInput(7), token, "", 201))
 	path := "training/" + session.ID
-	if session.Billing == nil || !session.Billing.UnlimitedCredits || calls.Load() != 1 {
+	if session.Billing == nil || !session.Billing.UnlimitedCredits || calls.Load() != 5 {
 		t.Fatal("session did not reflect the database entitlement", session.Billing)
 	}
 	// Older sessions can have an account owner without the optional user_id link.
@@ -58,12 +56,12 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 	}
 	// Normal prefetch leaves a paused training with a full buffer untouched.
 	decode(billingTestCall(t, h, path+"/refill", map[string]any{"generatedCount": 5}, token, "", 200))
-	if calls.Load() != 1 || !session.Billing.NeedsConfirmation {
+	if calls.Load() != 5 || !session.Billing.NeedsConfirmation {
 		t.Fatal("prefetch resumed a paused training")
 	}
 	// Explicit resume can establish a zero-credit run before the buffer runs low.
 	decode(billingTestCall(t, h, path+"/refill", map[string]any{"generatedCount": 5, "resume": true}, token, "", 200))
-	if calls.Load() != 1 || session.Billing.NeedsConfirmation || session.Billing.Held != 0 {
+	if calls.Load() != 5 || session.Billing.NeedsConfirmation || session.Billing.Held != 0 {
 		t.Fatal("covered resume required a quote or generated an unnecessary batch", session.Billing)
 	}
 	billingTestCall(t, h, path+"/billing/cancel", map[string]any{}, token, "", 200)
@@ -78,7 +76,7 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 		t.Fatal("revoked entitlement remained in the saved session")
 	}
 	billingTestCall(t, h, path+"/refill", map[string]any{"generatedCount": 5, "resume": true, "unlimitedCredits": true}, token, "", 409)
-	if calls.Load() != 1 {
+	if calls.Load() != 5 {
 		t.Fatal("a client flag bypassed the database entitlement")
 	}
 	if err = store.SetUnlimitedCredits(ctx, user.Email, true); err != nil {
@@ -90,11 +88,11 @@ func TestUnlimitedResumeUsesDatabaseEntitlementAndPreservesAnswers(t *testing.T)
 		t.Fatal("failed generation lost answers or the entitlement", session.Billing)
 	}
 	decode(billingTestCall(t, h, path+"/refill", map[string]any{"generatedCount": 5, "resume": true}, token, "", 201))
-	if len(session.Questions) != 7 || len(session.Attempts) != 3 || session.Billing.Settled != 0 || session.Billing.Held != 0 || session.Billing.NeedsConfirmation || calls.Load() != 4 {
+	if len(session.Questions) != 7 || len(session.Attempts) != 3 || session.Billing.Settled != 0 || session.Billing.Held != 0 || session.Billing.NeedsConfirmation || calls.Load() != 7+2*maxQuestionAttempts {
 		t.Fatal("retry did not recover the covered training", session.Billing, calls.Load())
 	}
 	billingTestCall(t, h, path+"/refill", map[string]any{"generatedCount": 5, "resume": true}, token, "", 200)
-	if calls.Load() != 4 {
+	if calls.Load() != 7+2*maxQuestionAttempts {
 		t.Fatal("duplicate resume generated another batch")
 	}
 }
@@ -103,7 +101,7 @@ func TestGrantCoversFutureBatchesWithoutRewritingSettledCredits(t *testing.T) {
 	store, _ := integrationStore(t)
 	ctx := context.Background()
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		billingTestAI(t, w, generationFixtureQuestions(0, 5))
+		billingTestAI(t, w, draftFixture(t, r))
 	}))
 	defer model.Close()
 	cfg := Config{DeepSeekKey: "test-key", DeepSeekBase: model.URL, DeepSeekModel: "grant-active-" + NewID()}

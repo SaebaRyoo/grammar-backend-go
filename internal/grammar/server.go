@@ -16,18 +16,16 @@ import (
 )
 
 type Server struct {
-	expressionOnce  sync.Once
-	expressionSlots chan struct{}
-	refillOnce      sync.Once
-	refillSlots     chan struct{}
-	Config          Config
-	Store           *Store
-	Auth            *Auth
-	Generator       *Generator
-	Content         *Content
-	contentOnce     sync.Once
-	contentData     map[string]json.RawMessage
-	contentErr      error
+	queue          aiQueue
+	Config         Config
+	Store          *Store
+	Auth           *Auth
+	Generator      *Generator
+	Content        *Content
+	contentOnce    sync.Once
+	contentData    map[string]json.RawMessage
+	contentAliases map[string]string
+	contentErr     error
 }
 
 func LoadGenerator(config Config) (*Generator, error) {
@@ -44,17 +42,29 @@ func LoadGenerator(config Config) (*Generator, error) {
 		return nil, err
 	}
 	g := &Generator{Content: &content, Config: config, Client: &http.Client{Timeout: 95 * time.Second}}
-	if err = json.Unmarshal(bankRaw, &g.Bank); err != nil {
+	g.Vocabulary, err = loadVocabulary(config.DataRoot)
+	if err != nil {
 		return nil, err
 	}
-	g.ScenarioCards, err = loadScenarioCards(config.DataRoot)
+	g.Bank, err = loadBank(bankRaw, g.Vocabulary)
 	if err != nil {
 		return nil, err
 	}
 	return g, nil
 }
 func NewServer(config Config, store *Store, generator *Generator) *Server {
-	return &Server{Config: config, Store: store, Auth: &Auth{Store: store, SecureCookies: config.SecureCookies}, Generator: generator, Content: generator.Content}
+	if config.AIConcurrency <= 0 {
+		config.AIConcurrency = defaultAIConcurrency
+	}
+	if config.AIQueueCapacity <= 0 {
+		config.AIQueueCapacity = defaultAIQueueCapacity
+	}
+	configured := *generator
+	configured.requests = make(chan struct{}, config.AIConcurrency)
+	s := &Server{Config: config, Store: store, Auth: &Auth{Store: store, SecureCookies: config.SecureCookies}, Generator: &configured, Content: generator.Content}
+	s.queue.ctx, s.queue.cancel = context.WithCancel(context.Background())
+	s.queue.admit = make(chan struct{}, 1)
+	return s
 }
 
 // GinRecoveryJSON avoids dumping request headers, bodies or panic values into logs.
@@ -126,10 +136,11 @@ func (s *Server) Handler() http.Handler {
 	for _, prefix := range []string{"/api", "/api/v1"} {
 		api := router.Group(prefix)
 		s.mountBilling(api)
+		api.GET("/ai/jobs/:id", wrapHTTP(s.getAIJob))
 		api.GET("/auth", gin.WrapH(s.Auth))
 		api.POST("/auth", gin.WrapH(s.Auth))
-		api.GET("/scenario-categories", func(c *gin.Context) {
-			WriteJSON(c.Writer, 200, gin.H{"categories": scenarioCategories(s.Generator.ScenarioCards)})
+		api.GET("/scenes", func(c *gin.Context) {
+			WriteJSON(c.Writer, 200, gin.H{"scenes": vocabularyScenes})
 		})
 		api.GET("/providers", wrapHTTP(func(w http.ResponseWriter, r *http.Request) {
 			WriteJSON(w, 200, map[string]any{"deepseek": s.Config.DeepSeekKey != "", "openai": s.Config.OpenAIKey != "", "storage": "postgresql", "bank": true})
@@ -182,11 +193,11 @@ func (s *Server) cors() gin.HandlerFunc {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
-			w.Header().Set("Access-Control-Expose-Headers", "X-Guest-Token")
+			w.Header().Set("Access-Control-Expose-Headers", "X-Guest-Token, Retry-After")
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Guest-Token")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Guest-Token, Prefer")
 			w.WriteHeader(http.StatusNoContent)
 			c.Abort()
 			return
@@ -208,6 +219,11 @@ func (s *Server) loadContent() error {
 			return
 		}
 		s.contentErr = json.Unmarshal(raw, &s.contentData)
+		if s.contentErr == nil {
+			if rules, ok := s.contentData["rules"]; ok {
+				s.contentData["rules"], s.contentAliases, s.contentErr = publicRules(rules)
+			}
+		}
 	})
 	return s.contentErr
 }
@@ -251,6 +267,10 @@ func (s *Server) contentItem(name string) gin.HandlerFunc {
 				return
 			}
 		}
+		slug := c.Param("slug")
+		if name == "rules" && s.contentAliases[slug] != "" {
+			slug = s.contentAliases[slug]
+		}
 		for _, raw := range items {
 			var item struct {
 				Slug string `json:"slug"`
@@ -259,7 +279,7 @@ func (s *Server) contentItem(name string) gin.HandlerFunc {
 				WriteError(c.Writer, err)
 				return
 			}
-			if item.Slug == c.Param("slug") {
+			if item.Slug == slug {
 				WriteJSON(c.Writer, 200, raw)
 				return
 			}
@@ -356,23 +376,23 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	if err := validateScenarioCategories(&input, s.Generator.ScenarioCards); err != nil {
-		WriteError(w, err)
-		return
-	}
 	identity, err := s.Auth.Identity(w, r)
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	var recent int
-	if err = s.Store.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM training_sessions WHERE owner_key=$1 AND created_at>now()-interval '1 hour'", identity.Owner).Scan(&recent); err != nil {
-		WriteError(w, err)
-		return
-	}
-	if recent >= 30 {
-		WriteError(w, &APIError{Status: 429, Message: "You have reached 30 practice sessions this hour. Please try again later."})
-		return
+	// Quoted AI requests are checked atomically at admission. A retry of
+	// the last allowed quote must still be able to recover its result.
+	if input.Provider == "bank" || request.QuoteID == "" {
+		var recent int
+		if err = s.Store.DB.QueryRowContext(r.Context(), "SELECT count(*) FROM training_sessions WHERE owner_key=$1 AND created_at>now()-interval '1 hour'", identity.Owner).Scan(&recent); err != nil {
+			WriteError(w, err)
+			return
+		}
+		if recent >= 30 {
+			WriteError(w, trainingLimit())
+			return
+		}
 	}
 	stats := []RuleAccuracy{}
 	if identity.User != nil {
@@ -382,12 +402,19 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	canonical := true
+	for _, id := range input.RuleIDs {
+		canonical = canonical && s.Content.canonicalRuleID(id) == id
+	}
+	if canonical {
+		stats = s.Content.mergedAccuracy(stats)
+	}
 	input.Allocation, err = AllocateTrainingQuestions(input.RuleIDs, input.Count, stats)
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	if err = s.Generator.prepareScenarioCards(&input); err != nil {
+	if err = s.Generator.prepareVocabulary(&input); err != nil {
 		WriteError(w, err)
 		return
 	}
@@ -403,15 +430,16 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, 201, PublicSession(session))
 }
 func (s *Server) generateTraining(ctx context.Context, input TrainingInput, identity Identity, id string) (*Session, error) {
-	questions, err := s.Generator.GenerateInitial(ctx, input)
+	batch, err := s.Generator.generatePlanned(ctx, input, nil, nil, 5)
 	if err != nil {
 		return nil, err
 	}
 	status := "complete"
 	var plan *GenerationPlan
+	questions := batch.questions
 	if len(questions) < input.Count {
 		status = "pending"
-		plan = &GenerationPlan{Input: input, Allocation: input.Allocation, ScenarioCards: input.scenarioCards}
+		plan = &GenerationPlan{Input: input, Allocation: input.Allocation, Vocabulary: batch.vocabulary, Remaining: batch.remaining}
 	}
 	session := &Session{ID: id, Owner: identity.Owner, RuleIDs: input.RuleIDs, SectionIDs: input.SectionIDs, Scene: input.Scene, Scenes: input.Scenes, CustomScene: input.CustomScene, Provider: input.Provider, Questions: questions, Attempts: []Attempt{}, CreatedAt: time.Now().UTC(), QuestionCount: input.Count, GenerationPlan: plan, GenerationStatus: status}
 	if err = s.Store.SaveSession(ctx, session); err != nil {
@@ -512,7 +540,7 @@ func (s *Server) progress(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 200, map[string]any{"user": identity.User, "sessions": sessions, "stats": stats, "streak": streak})
+	WriteJSON(w, 200, map[string]any{"user": identity.User, "sessions": sessions, "stats": s.Content.mergedAccuracy(stats), "streak": streak})
 }
 func (s *Server) ruleStats(w http.ResponseWriter, r *http.Request) {
 	identity, err := s.Auth.Identity(w, r)
@@ -537,5 +565,5 @@ func (s *Server) ruleStats(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 200, map[string]any{"authenticated": true, "timeZone": zone, "stats": stats})
+	WriteJSON(w, 200, map[string]any{"authenticated": true, "timeZone": zone, "stats": s.Content.mergedAccuracy(stats)})
 }

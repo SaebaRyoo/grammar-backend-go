@@ -65,7 +65,6 @@
       "ruleIds": [
         29,
         28,
-        27,
         13,
         12,
         10,
@@ -1997,7 +1996,7 @@
       "title": "Conditional sentences",
       "level": "B1",
       "groupId": 3,
-      "description": "Compare zero, first, second and third conditionals. Learn their forms and meanings, see examples and practise.",
+      "description": "Learn zero, first, second, third and mixed conditionals. Compare the main clause and if-clause structures with examples.",
       "hubSlugs": [
         "conditionals"
       ],
@@ -2047,26 +2046,48 @@
           "textZh": "含义：表示与过去事实相反的条件，以及假设中本来可能产生的过去结果。常用于表达后悔，也可以只是设想另一种过去。 结构： 主句：主语 + would / could / might + have + 过去分词。 if 从句：if + 主语 + had + 过去分词（过去完成时）。 例句：If I had studied harder, I would have passed.（如果我当时更努力学习，我就会通过考试了。）"
         },
         {
+          "id": "21-7",
+          "title": "Mixed conditional: past condition, present result",
+          "html": "<div><p><strong>Meaning:</strong> Imagine how a different past event would affect the present.</p><p><strong>Form:</strong></p><ul><li><strong>Main clause:</strong> Subject + would / could / might + base verb (present result).</li><li><strong>If-clause:</strong> if + subject + had + past participle (unreal past condition).</li></ul><p><strong>Example:</strong> <em>If I had studied medicine, I would be a doctor now.</em></p><p>The condition concerns a past choice; <em>now</em> places the imagined result in the present.</p></div>",
+          "text": "Meaning: Imagine how a different past event would affect the present. Form: Main clause: Subject + would / could / might + base verb (present result). If-clause: if + subject + had + past participle (unreal past condition). Example: If I had studied medicine, I would be a doctor now. The condition concerns a past choice; now places the imagined result in the present.",
+          "wide": false,
+          "titleZh": "混合条件句：过去条件 → 现在结果",
+          "bodySource": "local",
+          "htmlZh": "<div><p><strong>含义：</strong>假设过去的情况不同，现在就会有不同的结果。</p><p><strong>结构：</strong></p><ul><li><strong>主句：</strong>主语 + would / could / might + 动词原形（表示现在的结果）。</li><li><strong>if 从句：</strong>if + 主语 + had + 过去分词（表示与过去事实相反的条件）。</li></ul><p><strong>例句：</strong><em>If I had studied medicine, I would be a doctor now.</em>（如果我当时学了医，现在就会是一名医生。）</p><p>从句假设过去的选择，主句中的 now 表明结果在现在。</p></div>",
+          "textZh": "含义：假设过去的情况不同，现在就会有不同的结果。 结构： 主句：主语 + would / could / might + 动词原形（表示现在的结果）。 if 从句：if + 主语 + had + 过去分词（表示与过去事实相反的条件）。 例句：If I had studied medicine, I would be a doctor now.（如果我当时学了医，现在就会是一名医生。） 从句假设过去的选择，主句中的 now 表明结果在现在。"
+        },
+        {
+          "id": "21-8",
+          "title": "Mixed conditional: ongoing condition, past result",
+          "html": "<div><p><strong>Meaning:</strong> Imagine how a different ongoing ability or characteristic would have affected a past event. The imagined condition also applies at the time of that past event.</p><p><strong>Form:</strong></p><ul><li><strong>Main clause:</strong> Subject + would / could / might + have + past participle (past result).</li><li><strong>If-clause:</strong> if + subject + past simple verb (unreal ongoing condition); <em>be</em> commonly becomes <em>were</em>.</li></ul><p><strong>Example:</strong> <em>If I spoke French, I would have understood the announcement yesterday.</em></p><p>Speaking French is imagined as an ongoing ability that would also have helped yesterday.</p></div>",
+          "text": "Meaning: Imagine how a different ongoing ability or characteristic would have affected a past event. The imagined condition also applies at the time of that past event. Form: Main clause: Subject + would / could / might + have + past participle (past result). If-clause: if + subject + past simple verb (unreal ongoing condition); be commonly becomes were. Example: If I spoke French, I would have understood the announcement yesterday. Speaking French is imagined as an ongoing ability that would also have helped yesterday.",
+          "wide": false,
+          "titleZh": "混合条件句：现在状态 → 过去结果",
+          "bodySource": "local",
+          "htmlZh": "<div><p><strong>含义：</strong>假设一种持续的能力或特征不同，过去就可能出现不同的结果。这里假设的是在那件过去的事情发生时也存在的状态。</p><p><strong>结构：</strong></p><ul><li><strong>主句：</strong>主语 + would / could / might + have + 过去分词（表示过去的结果）。</li><li><strong>if 从句：</strong>if + 主语 + 动词过去式（表示与现在事实相反的持续状态）；be 动词常用 were。</li></ul><p><strong>例句：</strong><em>If I spoke French, I would have understood the announcement yesterday.</em>（如果我会法语，我昨天就会听懂那则通知了。）</p><p>会说法语是一种持续的能力，这里假设说话人在昨天也具备这种能力。</p></div>",
+          "textZh": "含义：假设一种持续的能力或特征不同，过去就可能出现不同的结果。这里假设的是在那件过去的事情发生时也存在的状态。 结构： 主句：主语 + would / could / might + have + 过去分词（表示过去的结果）。 if 从句：if + 主语 + 动词过去式（表示与现在事实相反的持续状态）；be 动词常用 were。 例句：If I spoke French, I would have understood the announcement yesterday.（如果我会法语，我昨天就会听懂那则通知了。） 会说法语是一种持续的能力，这里假设说话人在昨天也具备这种能力。"
+        },
+        {
           "id": "21-5",
           "title": "Usage notes and common mistakes",
-          "html": "<div><ul><li><strong>Choose by meaning:</strong> Zero describes a general pattern; first describes a particular future possibility. Second imagines the present or future; third imagines a different past.</li><li><strong>Future conditions:</strong> In an ordinary first conditional, use the present simple after <em>if</em>: <em>If it rains tomorrow, I will stay home.</em> Do not add <em>will</em> merely because the condition concerns the future.</li><li><strong>Other results:</strong> A real condition can lead to a result with a modal or an imperative: <em>If you finish early, you can leave.</em> <em>If Jo calls, tell me.</em></li><li><strong>Clause order and commas:</strong> Put a comma after an initial <em>if</em>-clause. When the result comes first, a comma is normally unnecessary: <em>I will stay home if it rains tomorrow.</em></li></ul></div>",
-          "text": "Choose by meaning: Zero describes a general pattern; first describes a particular future possibility. Second imagines the present or future; third imagines a different past. Future conditions: In an ordinary first conditional, use the present simple after if: If it rains tomorrow, I will stay home. Do not add will merely because the condition concerns the future. Other results: A real condition can lead to a result with a modal or an imperative: If you finish early, you can leave. If Jo calls, tell me. Clause order and commas: Put a comma after an initial if-clause. When the result comes first, a comma is normally unnecessary: I will stay home if it rains tomorrow.",
+          "html": "<div><ul><li><strong>Choose by meaning:</strong> Zero describes a general pattern; first describes a particular future possibility. Second imagines the present or future; third imagines a different past.</li><li><strong>Future conditions:</strong> In an ordinary first conditional, use the present simple after <em>if</em>: <em>If it rains tomorrow, I will stay home.</em> Do not add <em>will</em> merely because the condition concerns the future.</li><li><strong>Other results:</strong> A real condition can lead to a result with a modal or an imperative: <em>If you finish early, you can leave.</em> <em>If Jo calls, tell me.</em></li><li><strong>Clause order and commas:</strong> Put a comma after an initial <em>if</em>-clause. When the result comes first, a comma is normally unnecessary: <em>I will stay home if it rains tomorrow.</em></li><li><strong>Third or mixed?</strong> A third conditional keeps both condition and result in the past. A mixed conditional uses different times in the two clauses. Choose each verb form by its own time reference.</li></ul></div>",
+          "text": "Choose by meaning: Zero describes a general pattern; first describes a particular future possibility. Second imagines the present or future; third imagines a different past. Future conditions: In an ordinary first conditional, use the present simple after if: If it rains tomorrow, I will stay home. Do not add will merely because the condition concerns the future. Other results: A real condition can lead to a result with a modal or an imperative: If you finish early, you can leave. If Jo calls, tell me. Clause order and commas: Put a comma after an initial if-clause. When the result comes first, a comma is normally unnecessary: I will stay home if it rains tomorrow. Third or mixed? A third conditional keeps both condition and result in the past. A mixed conditional uses different times in the two clauses. Choose each verb form by its own time reference.",
           "wide": true,
           "titleZh": "用法要点与常见错误",
           "bodySource": "local",
-          "htmlZh": "<div><ul><li><strong>先判断含义：</strong>第 0 型讲普遍规律，第 1 型讲某次未来的真实可能；第 2 型假设现在或将来，第 3 型假设另一种过去。</li><li><strong>将来条件从句通常不用 will：</strong>普通的第 1 型条件句在 if 后用一般现在时：<em>If it rains tomorrow, I will stay home.</em> 不要只因条件发生在将来就在 if 后加 will。</li><li><strong>结果部分还有其他形式：</strong>真实条件的结果也可以用情态动词或祈使句：<em>If you finish early, you can leave.</em>（如果你提前完成，就可以离开。）<em>If Jo calls, tell me.</em>（如果乔打来电话，告诉我。）</li><li><strong>语序与逗号：</strong>if 从句放在句首时，其后通常加逗号；主句在前时，通常不用逗号：<em>I will stay home if it rains tomorrow.</em>（如果明天下雨，我就待在家里。）</li></ul></div>",
-          "textZh": "先判断含义：第 0 型讲普遍规律，第 1 型讲某次未来的真实可能；第 2 型假设现在或将来，第 3 型假设另一种过去。 将来条件从句通常不用 will：普通的第 1 型条件句在 if 后用一般现在时：If it rains tomorrow, I will stay home. 不要只因条件发生在将来就在 if 后加 will。 结果部分还有其他形式：真实条件的结果也可以用情态动词或祈使句：If you finish early, you can leave.（如果你提前完成，就可以离开。）If Jo calls, tell me.（如果乔打来电话，告诉我。） 语序与逗号：if 从句放在句首时，其后通常加逗号；主句在前时，通常不用逗号：I will stay home if it rains tomorrow.（如果明天下雨，我就待在家里。）"
+          "htmlZh": "<div><ul><li><strong>先判断含义：</strong>第 0 型讲普遍规律，第 1 型讲某次未来的真实可能；第 2 型假设现在或将来，第 3 型假设另一种过去。</li><li><strong>将来条件从句通常不用 will：</strong>普通的第 1 型条件句在 if 后用一般现在时：<em>If it rains tomorrow, I will stay home.</em> 不要只因条件发生在将来就在 if 后加 will。</li><li><strong>结果部分还有其他形式：</strong>真实条件的结果也可以用情态动词或祈使句：<em>If you finish early, you can leave.</em>（如果你提前完成，就可以离开。）<em>If Jo calls, tell me.</em>（如果乔打来电话，告诉我。）</li><li><strong>语序与逗号：</strong>if 从句放在句首时，其后通常加逗号；主句在前时，通常不用逗号：<em>I will stay home if it rains tomorrow.</em>（如果明天下雨，我就待在家里。）</li><li><strong>第三型还是混合条件句？</strong>第 3 型的条件和结果都在过去；混合条件句的条件与结果指向不同时间。先分别判断两部分的时间，再选择动词形式。</li></ul></div>",
+          "textZh": "先判断含义：第 0 型讲普遍规律，第 1 型讲某次未来的真实可能；第 2 型假设现在或将来，第 3 型假设另一种过去。 将来条件从句通常不用 will：普通的第 1 型条件句在 if 后用一般现在时：If it rains tomorrow, I will stay home. 不要只因条件发生在将来就在 if 后加 will。 结果部分还有其他形式：真实条件的结果也可以用情态动词或祈使句：If you finish early, you can leave.（如果你提前完成，就可以离开。）If Jo calls, tell me.（如果乔打来电话，告诉我。） 语序与逗号：if 从句放在句首时，其后通常加逗号；主句在前时，通常不用逗号：I will stay home if it rains tomorrow.（如果明天下雨，我就待在家里。） 第三型还是混合条件句？第 3 型的条件和结果都在过去；混合条件句的条件与结果指向不同时间。先分别判断两部分的时间，再选择动词形式。"
         },
         {
           "id": "21-6",
-          "title": "Further study: mixed conditionals and inversion",
-          "html": "<div><p>The four types above are common teaching patterns, not an exhaustive list of conditional forms. This lesson introduces their meanings, forms and examples.</p><p>When the condition and result refer to different times, continue with <a href=\"/grammar/conditional-sentences-3-mixed-conditionals-27\">Third and mixed conditionals</a>. For formal patterns that omit <em>if</em>, see <a href=\"/grammar/inversion-conditional-emphatic-28\">Conditional and emphatic inversion</a>.</p><p>Related reading: <a href=\"https://english.cool/conditionals/\">An introduction to if-conditionals (Chinese)</a>.</p></div>",
-          "text": "The four types above are common teaching patterns, not an exhaustive list of conditional forms. This lesson introduces their meanings, forms and examples. When the condition and result refer to different times, continue with Third and mixed conditionals. For formal patterns that omit if, see Conditional and emphatic inversion. Related reading: An introduction to if-conditionals (Chinese).",
+          "title": "Further study: conditional inversion",
+          "html": "<div><p>This lesson covers the four common conditional types and two common mixed patterns. These teaching patterns are not an exhaustive list of conditional forms.</p><p>For formal patterns that omit <em>if</em>, see <a href=\"/grammar/inversion-conditional-emphatic-28\">Conditional and emphatic inversion</a>.</p><p>Related reading: <a href=\"https://english.cool/conditionals/\">An introduction to if-conditionals (Chinese)</a>.</p></div>",
+          "text": "This lesson covers the four common conditional types and two common mixed patterns. These teaching patterns are not an exhaustive list of conditional forms. For formal patterns that omit if, see Conditional and emphatic inversion. Related reading: An introduction to if-conditionals (Chinese).",
           "wide": true,
-          "titleZh": "进阶衔接：混合条件句与条件倒装",
+          "titleZh": "进阶学习：条件倒装",
           "bodySource": "local",
-          "htmlZh": "<div><p>以上四型是便于入门的常见教学模式，并不是所有条件句的完整清单。本课先掌握四型各自的含义、结构和例句。</p><p>条件与结果指向不同时间时，继续学习<a href=\"/grammar/conditional-sentences-3-mixed-conditionals-27\">第三条件句与混合条件句</a>；正式表达中省略 if 的形式，见<a href=\"/grammar/inversion-conditional-emphatic-28\">条件倒装与强调倒装</a>。</p><p>参考阅读：<a href=\"https://english.cool/conditionals/\">英文库：If 条件句的基本类型与补充用法</a>。</p></div>",
-          "textZh": "以上四型是便于入门的常见教学模式，并不是所有条件句的完整清单。本课先掌握四型各自的含义、结构和例句。 条件与结果指向不同时间时，继续学习第三条件句与混合条件句；正式表达中省略 if 的形式，见条件倒装与强调倒装。 参考阅读：英文库：If 条件句的基本类型与补充用法。"
+          "htmlZh": "<div><p>本课包括第 0–3 型和两种常见的混合条件句。这些是便于理解的教学模式，并不是所有条件句的完整清单。</p><p>正式表达中省略 if 的形式，继续学习<a href=\"/grammar/inversion-conditional-emphatic-28\">条件倒装与强调倒装</a>。</p><p>参考阅读：<a href=\"https://english.cool/conditionals/\">英文库：If 条件句的基本类型与补充用法</a>。</p></div>",
+          "textZh": "本课包括第 0–3 型和两种常见的混合条件句。这些是便于理解的教学模式，并不是所有条件句的完整清单。 正式表达中省略 if 的形式，继续学习条件倒装与强调倒装。 参考阅读：英文库：If 条件句的基本类型与补充用法。"
         }
       ],
       "faq": [
@@ -2089,6 +2110,10 @@
         {
           "question": "How is the third conditional different from the second?",
           "answer": "The second imagines the present or future; its if-clause uses the past simple. The third imagines a different past: its if-clause uses the past perfect, and its main clause uses would have, could have or might have followed by a past participle."
+        },
+        {
+          "question": "How do I choose a mixed conditional pattern?",
+          "answer": "Identify the time of each clause separately. A past condition uses had followed by a past participle; an ongoing hypothetical condition uses the past simple. A present result uses would/could/might followed by the base verb; a past result uses would/could/might have followed by a past participle."
         }
       ],
       "relatedRules": [
@@ -2102,9 +2127,10 @@
         "/learn/when-until-and-as-soon-as-using-the-present-tense-for-future-events"
       ],
       "titleZh": "条件句",
-      "descriptionZh": "比较零条件句和第一、第二、第三条件句，理解各自的构成和含义。",
+      "descriptionZh": "学习第 0–3 型和混合条件句，分别掌握主句与 if 从句的结构、含义和例句。",
       "sectionsSource": "local",
-      "faqSource": "local"
+      "faqSource": "local",
+      "metadataSource": "local"
     },
     {
       "id": 16,
@@ -2569,7 +2595,7 @@
         }
       ],
       "relatedRules": [
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
+        "/grammar/conditional-sentences-21",
         "/grammar/future-perfect-12",
         "/grammar/future-perfect-continuous-13",
         "/grammar/inversion-conditional-emphatic-28"
@@ -2666,7 +2692,7 @@
         }
       ],
       "relatedRules": [
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
+        "/grammar/conditional-sentences-21",
         "/grammar/future-perfect-12",
         "/grammar/future-perfect-continuous-13",
         "/grammar/past-perfect-continuous-10"
@@ -2763,7 +2789,19 @@
       ],
       "relatedMaterials": [],
       "titleZh": "第三条件句与混合条件句",
-      "descriptionZh": "比较过去条件与现在结果、现在条件与过去结果，掌握混合条件句的时态搭配。"
+      "descriptionZh": "比较过去条件与现在结果、现在条件与过去结果，掌握混合条件句的时态搭配。",
+      "mergedInto": 21,
+      "sectionRedirects": {
+        "27-1": "21-7",
+        "27-2": "21-7",
+        "27-3": "21-7",
+        "27-4": "21-5",
+        "27-5": "21-5",
+        "27-6": "21-7"
+      },
+      "sectionsSource": "local",
+      "metadataSource": "local",
+      "faqSource": "local"
     },
     {
       "id": 13,
@@ -2850,7 +2888,7 @@
         }
       ],
       "relatedRules": [
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
+        "/grammar/conditional-sentences-21",
         "/grammar/future-perfect-12",
         "/grammar/inversion-conditional-emphatic-28",
         "/grammar/past-perfect-continuous-10"
@@ -2946,7 +2984,7 @@
         }
       ],
       "relatedRules": [
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
+        "/grammar/conditional-sentences-21",
         "/grammar/future-perfect-continuous-13",
         "/grammar/inversion-conditional-emphatic-28",
         "/grammar/past-perfect-continuous-10"
@@ -3043,7 +3081,7 @@
         }
       ],
       "relatedRules": [
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
+        "/grammar/conditional-sentences-21",
         "/grammar/future-perfect-12",
         "/grammar/future-perfect-continuous-13",
         "/grammar/inversion-conditional-emphatic-28"
@@ -4638,7 +4676,6 @@
       "faq": [],
       "relatedRules": [
         "/grammar/conditional-sentences-21",
-        "/grammar/conditional-sentences-3-mixed-conditionals-27",
         "/grammar/formal-subjunctive-it-is-essential-that-he-be-31"
       ],
       "relatedMaterials": [],
@@ -4781,7 +4818,6 @@
       "description": "Compare English conditional forms, meanings and examples, including mixed conditionals and inversion.",
       "ruleSlugs": [
         "conditional-sentences-21",
-        "conditional-sentences-3-mixed-conditionals-27",
         "inversion-conditional-emphatic-28"
       ],
       "titleZh": "条件句",

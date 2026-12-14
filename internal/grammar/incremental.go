@@ -3,12 +3,9 @@ package grammar
 import (
 	"context"
 	"net/http"
-	"time"
+	"strings"
 )
 
-// refillTraining is an on-demand generation job. The advisory lock lives on a
-// separate connection, so learners can still grade buffered questions while the
-// model runs. The persisted plan survives reloads/restarts and freezes quotas.
 func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !validID(id) {
@@ -33,35 +30,34 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	// Each generation advisory lock reserves one DB connection. Leave room in
-	// the pool for grading and the short append transaction, even under load.
-	s.refillOnce.Do(func() { s.refillSlots = make(chan struct{}, 2) })
-	select {
-	case s.refillSlots <- struct{}{}:
-		defer func() { <-s.refillSlots }()
-	default:
-		session, err := s.Store.GetSession(r.Context(), id, identity.Owner)
-		if err != nil {
-			WriteError(w, err)
-			return
-		}
-		if session == nil {
-			WriteError(w, &APIError{Status: 404, Message: "Session not found."})
-			return
-		}
-		w.Header().Set("Retry-After", "2")
-		WriteJSON(w, http.StatusAccepted, PublicSession(session))
-		return
+	id = strings.ToLower(id)
+	s.submitAI(w, r, identity, aiJob{
+		Kind: "refill", Resource: "session:" + id,
+		Input: aiInput{SessionID: id, GeneratedCount: *input.GeneratedCount, QuoteID: input.QuoteID, Resume: input.Resume},
+	})
+}
+
+// The queue serializes this session with pause requests. Re-read the cursor
+// after dequeue so grading can continue while this job waits.
+func (s *Server) runRefill(ctx context.Context, identity Identity, job *aiJob) (string, int, error) {
+	input := job.Input
+	id := input.SessionID
+	session, err := s.Store.GetSession(ctx, id, identity.Owner)
+	if err != nil {
+		return "", 0, err
+	}
+	if session == nil {
+		return "", 0, &APIError{Status: 404, Message: "Session not found."}
 	}
 	status := http.StatusOK
-	locked, err := s.Store.WithGenerationLock(r.Context(), id, identity.Owner, func(ctx context.Context, session *Session) (workErr error) {
+	err = func() error {
 		available := len(session.Questions)
 		// Retried polling requests must not create an extra batch after another
 		// client has already appended one using the same cursor.
-		if available > *input.GeneratedCount || available >= session.QuestionCount {
+		if available > input.GeneratedCount || available >= session.QuestionCount {
 			return nil
 		}
-		if available < *input.GeneratedCount {
+		if available < input.GeneratedCount {
 			return &APIError{Status: 409, Message: "Reload the training to synchronize its questions."}
 		}
 		answered := map[string]bool{}
@@ -82,7 +78,7 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 		}
 		plan := session.GenerationPlan.Input
 		plan.Allocation = session.GenerationPlan.Allocation
-		plan.scenarioCards = session.GenerationPlan.ScenarioCards
+		plan.vocabulary = session.GenerationPlan.Vocabulary
 		quote, err := s.prepareRefillBilling(ctx, identity, session, input.QuoteID)
 		if err != nil {
 			return err
@@ -97,49 +93,19 @@ func (s *Server) refillTraining(w http.ResponseWriter, r *http.Request) {
 		if err := s.Store.SetGenerationState(ctx, id, identity.Owner, "generating", ""); err != nil {
 			return err
 		}
-		defer func() {
-			if workErr == nil {
-				return
-			}
-			state, message := "failed", "The next batch could not be generated. Your answers are saved; please retry."
-			// Leaving the page is not a model failure. Allow automatic resume.
-			if ctx.Err() != nil {
-				state, message = "pending", ""
-			}
-			save, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = s.Store.SetGenerationState(save, id, identity.Owner, state, message)
-			_ = s.Store.releaseBillingRun(save, quote.ID, "generation_failed")
-		}()
-		questions, err := s.Generator.GenerateNext(ctx, plan, session.Questions)
+		job.refillRunID = quote.ID
+		batch, err := s.Generator.generatePlanned(ctx, plan, session.Questions, session.GenerationPlan.Remaining, 5)
 		if err != nil {
 			return err
 		}
-		if len(questions) == 0 {
+		if len(batch.questions) == 0 {
 			return &APIError{Status: 409, Message: "The generation plan is inconsistent. Please reload the training."}
 		}
-		if err = s.Store.AppendGenerated(ctx, id, identity.Owner, available, questions); err != nil {
+		if err = s.Store.appendGenerated(ctx, id, identity.Owner, available, batch); err != nil {
 			return err
 		}
 		status = http.StatusCreated
 		return nil
-	})
-	if err != nil {
-		WriteError(w, err)
-		return
-	}
-	session, err := s.Store.GetSession(r.Context(), id, identity.Owner)
-	if err != nil {
-		WriteError(w, err)
-		return
-	}
-	if session == nil {
-		WriteError(w, &APIError{Status: 404, Message: "Session not found."})
-		return
-	}
-	if !locked {
-		status = http.StatusAccepted
-		w.Header().Set("Retry-After", "2")
-	}
-	WriteJSON(w, status, PublicSession(session))
+	}()
+	return id, status, err
 }

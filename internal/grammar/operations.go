@@ -166,13 +166,18 @@ func (s *Server) featuredRules(c *gin.Context) {
 	}
 	defer rows.Close()
 	ids := []int{}
+	seen := map[int]bool{}
 	for rows.Next() {
 		var id int
 		if err = rows.Scan(&id); err != nil {
 			WriteError(c.Writer, err)
 			return
 		}
-		ids = append(ids, id)
+		id = s.Content.canonicalRuleID(id)
+		if !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
 	}
 	if err = rows.Err(); err != nil {
 		WriteError(c.Writer, err)
@@ -224,6 +229,7 @@ func (s *Server) setFeatured(c *gin.Context) {
 		WriteError(c.Writer, &APIError{Status: 400, Message: "请选择推荐状态。"})
 		return
 	}
+	id = s.Content.canonicalRuleID(id)
 	ctx := c.Request.Context()
 	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -236,6 +242,10 @@ func (s *Server) setFeatured(c *gin.Context) {
 	if errors.Is(err, sql.ErrNoRows) {
 		WriteError(c.Writer, &APIError{Status: 404, Message: "课程不存在。"})
 		return
+	}
+	if err == nil {
+		_, err = tx.ExecContext(ctx, `DELETE FROM featured_rules WHERE rule_id IN
+		    (SELECT id FROM grammar_rules WHERE (content->>'mergedInto')::integer=$1)`, id)
 	}
 	if err == nil {
 		if *in.Featured {
