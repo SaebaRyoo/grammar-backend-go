@@ -294,7 +294,7 @@ test -f .env || cp .env.example .env
 docker compose up -d --build
 ```
 
-独立 Compose 提供 `migrate`、`api`、`cleanup`，默认 API 仅映射到宿主机 `127.0.0.1:8080`；由 Nginx/Caddy 提供公开 HTTPS。数据库在 Docker 宿主机时可用 host.docker.internal（已配置 host-gateway），数据库须允许容器网络连接。Dockerfile 的构建与运行阶段只处理 Go 项目，镜像包含 Go 二进制及其数据资源；配置从服务器 `.env` 注入。
+独立 Compose 提供 `migrate`、`api`、`cleanup`，默认 API 仅映射到宿主机 `127.0.0.1:8080`。生产环境由宿主机 Nginx 提供 HTTPS，整站代理到 Next.js，再由 Next.js 转发 `/api/*` 到 Go。数据库在 Docker 宿主机时可用 host.docker.internal（已配置 host-gateway），数据库须允许容器网络连接。Dockerfile 的构建与运行阶段只处理 Go 项目，镜像包含 Go 二进制及其数据资源；配置从服务器 `.env` 注入。
 
 也可在相邻网页项目中使用本地联合 Compose，一起编排 web/API/清理服务。网页项目自己的镜像提供学习端与管理 UI；本项目可以独立构建和部署。
 

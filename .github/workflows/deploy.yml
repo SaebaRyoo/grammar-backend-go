@@ -89,5 +89,6 @@ jobs:
               docker network create grammar-production ||
               docker network inspect grammar-production >/dev/null
             docker compose -f compose.production.yaml build api
-            docker compose -f compose.production.yaml run --rm --no-deps migrate
+            # ssh-deploy feeds this script to bash on stdin. Keep it out of the migration.
+            docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null
             docker compose -f compose.production.yaml up -d --no-build --wait --wait-timeout 120 api cleanup

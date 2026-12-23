@@ -46,7 +46,9 @@ Action 的 `EXCLUDE` 排除 `.env` 和 `.env.*`，不会上传本机配置或覆
 3. `SCRIPT_AFTER` 进入部署目录，首次自动创建外部网络 `grammar-production`。
 4. 构建 `grammar-backend:production`，运行 `migrate`，成功后启动 `api`、`cleanup` 并等待服务就绪。
 
-首次先发布后端并等待成功，再发布前端。两端随后可以独立发布。后端在共享网络中的别名为 `grammar-api`，前端使用 `http://grammar-api:8080` 连接。后端仅监听宿主机 `127.0.0.1:8080`，前端监听 `127.0.0.1:3001`；Nginx/Caddy 将学习站域名整体代理到 `3001` 并提供 HTTPS。Next.js 提供学习端和 `/admin` 页面，通过同一个 API gateway 转发同源 `/api` 请求；Go 提供 `/api/v1/admin` 管理业务接口与独立管理会话。AI 请求的读取超时建议至少 `240s`。
+首次先发布后端并等待成功，再发布前端。两端随后可以独立发布。后端在共享网络中的别名为 `grammar-api`，前端使用 `http://grammar-api:8080` 连接。后端只将端口映射到宿主机 `127.0.0.1:8080`。
+
+宿主机 Nginx 使用前端仓库的 `nginx/grammar.conf` 提供 HTTPS，整站代理到 `127.0.0.1:3001`。后端 `APP_URL` 填写相同的 HTTPS 域名，例如 `https://grammar.example.com`，末尾不加斜杠。保留 Next.js 对 `/api/*` 的转发，让学习端和 `/api/v1/admin` 管理端的会话保持独立。
 
 启用 AI 队列时先完成 `013-ai-jobs.sql` 迁移并更新全部 API，再发布支持轮询的网页和 App。并发配置、重启恢复及排队情况查询见 [AI 队列上线检查](ai-queue-capacity.md#接口与上线检查)。
 
@@ -62,12 +64,12 @@ docker compose -f compose.production.yaml ps
 docker compose -f compose.production.yaml logs --tail 100 api cleanup
 ```
 
-手动重新构建和启动：
+手动更新时先构建镜像，迁移成功后再更新服务。SSH 工作流通过标准输入传递脚本，迁移命令用 `-T` 关闭伪终端，并用 `</dev/null` 防止容器读走后续命令。
 
 ```sh
-docker compose -f compose.production.yaml build api
-docker compose -f compose.production.yaml run --rm --no-deps migrate
-docker compose -f compose.production.yaml up -d --no-build --wait api cleanup
+docker compose -f compose.production.yaml build api &&
+  docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null &&
+  docker compose -f compose.production.yaml up -d --no-build --wait --wait-timeout 120 api cleanup
 ```
 
 本地部署继续使用 README 中的 `compose.yaml`，相邻网页项目的联合 Compose 可一起编排两个项目；自动部署使用 `compose.production.yaml`。继续使用现有 PostgreSQL、账号、管理员与无限积分授权和学习记录，管理 UI 调整无需搬迁或重置数据。`admin-access`、`credits-access` 命令继续在后端执行。
