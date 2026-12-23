@@ -135,10 +135,34 @@ func TestOnlyVocabularyInCorrectCompletedSentenceCounts(t *testing.T) {
 			raw.Sentence = "This ___ topic takes precedence."
 		}
 		copy(raw.Options, q.Options)
-		_, err := job.validate(raw)
+		_, err := job.validate(raw, nil)
 		if (err != nil) != (i == 0 || i == 2) {
 			t.Errorf("vocabulary check for %d: %v", i, err)
 		}
+	}
+}
+
+func TestGrammarVocabularyUsesCatalogFormsOnlyInCorrectSentence(t *testing.T) {
+	g, err := LoadGenerator(Config{DataRoot: "../.."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := questionJob{lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}},
+		scene: plannedScenario{Scene: "travel", Vocabulary: []string{"check in"}}}
+	q := generationFixtureQuestions(0, 1)[0]
+	q.Sentence = "We ___ at the hotel yesterday."
+	q.Options[0], q.Options[1] = "checked in", "arrived"
+	q.Explanation = "We checked in yesterday."
+	if _, err := job.validate(q, g.glossary); err != nil {
+		t.Fatal("catalogued verb form should be allowed", err)
+	}
+	q.Answer = answerIndex(1)
+	if _, err := job.validate(q, g.glossary); err == nil {
+		t.Fatal("inflection found only in a distractor and explanation counted")
+	}
+	if g.glossary.usesAssignedWord("We are retraining.", []string{"train"}) ||
+		g.glossary.usesAssignedWord("We check in.", []string{"checked in"}) {
+		t.Fatal("substring or reverse alias counted as an assigned form")
 	}
 }
 

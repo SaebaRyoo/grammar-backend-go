@@ -26,20 +26,20 @@ func aiTestServer(t *testing.T, handler http.Handler) *httptest.Server {
 		}
 		_ = json.Unmarshal(raw, &body)
 		if len(body.Messages) == 2 && body.Messages[0].Content == questionReviewPrompt {
-			var data struct{ Questions []reviewQuestion }
+			var data struct {
+				Questions      []reviewQuestion
+				StructureGuide string
+			}
 			if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil {
 				t.Error(err)
 				return
 			}
 			reviews := make([]questionReview, 0, len(data.Questions))
 			for _, question := range data.Questions {
-				review := questionReview{Index: answerIndex(question.Index), ExplanationConsistent: boolPointer(true), LessonMatches: boolPointer(true)}
-				for index := range question.Options {
-					verdict := "invalid"
-					if index == 0 {
-						verdict = "valid"
-					}
-					review.Options = append(review.Options, reviewVerdict{Index: answerIndex(index), Verdict: verdict, Reason: "Fixture verdict for this option."})
+				review := reviewFixture(question.Index, 0)
+				if data.StructureGuide != "" {
+					review.StructureAction = "replace"
+					review.Structure = fixtureStructure(question.Question)
 				}
 				reviews = append(reviews, review)
 			}

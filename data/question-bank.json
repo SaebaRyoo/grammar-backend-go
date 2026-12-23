@@ -423,6 +423,11 @@
   },
   "rules": {
     "1": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"needs ","role":"predicate"},{"text":"___ little more time ","role":"object","kind":"noun_phrase"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Can ","role":"auxiliary"},{"text":"you ","role":"subject"},{"text":"give ","role":"predicate"},{"text":"{name} ","role":"indirect_object"},{"text":"___ little time ","role":"direct_object","kind":"noun_phrase"},{"text":"to {task}?","role":"attributive","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"With ___ little extra time, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"{name} ","role":"subject"},{"text":"could {task}.","role":"predicate","kind":"verb_phrase"}]}
+      ],
       "sentences": [
         "{name} needs ___ little more time to {task}.",
         "Can you give {name} ___ little time to {task}?",
@@ -437,6 +442,11 @@
       "explanation": "A little means a small amount. Time is uncountable here, and little starts with a consonant sound."
     },
     "2": {
+      "structures": [
+        {"sentence":[{"text":"Whenever possible, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"before lunch.","role":"adverbial"}]},
+        {"sentence":[{"text":"Who steps in when we need help? ","role":"other","kind":"main_clause","children":[{"text":"Who ","role":"subject"},{"text":"steps in ","role":"predicate"},{"text":"when we need help? ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"when ","role":"connector"},{"text":"we ","role":"subject"},{"text":"need ","role":"predicate"},{"text":"help? ","role":"object"}]}]},{"text":"{name} always ___ to {task}.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"always ","role":"adverbial"},{"text":"___ ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"Before the day gets busy, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"Before ","role":"connector"},{"text":"the day ","role":"subject"},{"text":"gets ","role":"predicate"},{"text":"busy, ","role":"predicative"}]},{"text":"{name} ","role":"subject"},{"text":"usually ","role":"adverbial"},{"text":"___ ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "Whenever possible, {name} ___ to {task} before lunch.",
         "Who steps in when we need help? {name} always ___ to {task}.",
@@ -451,6 +461,11 @@
       "explanation": "This is a habit. With a third-person singular subject, try becomes tries."
     },
     "3": {
+      "structures": [
+        {"sentence":[{"text":"Look! ","role":"other"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"right now.","role":"adverbial"}]},
+        {"sentence":[{"text":"Please call back later. ","role":"other","kind":"main_clause","children":[{"text":"Please ","role":"adverbial"},{"text":"call back ","role":"predicate"},{"text":"later. ","role":"adverbial"}]},{"text":"{name} ___ ready to {task} right now.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"right now.","role":"adverbial"}]}]},
+        {"sentence":[{"text":"Is {name} free? ","role":"other","kind":"main_clause","children":[{"text":"Is ","role":"predicate"},{"text":"{name} ","role":"subject"},{"text":"free? ","role":"predicative"}]},{"text":"No, {name} ___ ready to {task} right now.","role":"other","kind":"main_clause","children":[{"text":"No, ","role":"other"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"right now.","role":"adverbial"}]}]}
+      ],
       "sentences": [
         "Look! {name} ___ ready to {task} right now.",
         "Please call back later. {name} ___ ready to {task} right now.",
@@ -465,6 +480,10 @@
       "explanation": "Right now marks an action in progress. A singular subject takes is followed by getting."
     },
     "4": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"several chances ","role":"object","kind":"noun_phrase"},{"text":"to {task} ","role":"attributive","kind":"infinitive_phrase"},{"text":"so far this week.","role":"adverbial"}]},
+        {"sentence":[{"text":"Has anyone offered to help? ","role":"other","kind":"main_clause","children":[{"text":"Has ","role":"auxiliary"},{"text":"anyone ","role":"subject"},{"text":"offered ","role":"predicate"},{"text":"to help? ","role":"object","kind":"infinitive_phrase"}]},{"text":"{name} ___ three offers so far this week from people willing to {task}.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"three offers ","role":"object"},{"text":"so far this week ","role":"adverbial"},{"text":"from people willing to {task}.","role":"attributive","kind":"prepositional_phrase"}]}]}
+      ],
       "sentences": [
         "{name} ___ several chances to {task} so far this week.",
         "Has anyone offered to help? {name} ___ three offers so far this week from people willing to {task}."
@@ -478,6 +497,11 @@
       "explanation": "So far connects this week to the present. Use has with the past participle had."
     },
     "5": {
+      "structures": [
+        {"sentence":[{"text":"Yesterday, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"before lunch.","role":"adverbial"}]},
+        {"sentence":[{"text":"It ","role":"subject"},{"text":"took ","role":"predicate"},{"text":"a while, ","role":"object"},{"text":"but {name} finally ___ to {task} yesterday.","role":"other","kind":"coordinate_clause","children":[{"text":"but ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"finally ","role":"adverbial"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"yesterday.","role":"adverbial"}]}]},
+        {"sentence":[{"text":"How did it go yesterday? ","role":"other","kind":"main_clause","children":[{"text":"How ","role":"adverbial"},{"text":"did ","role":"auxiliary"},{"text":"it ","role":"subject"},{"text":"go ","role":"predicate"},{"text":"yesterday? ","role":"adverbial"}]},{"text":"With a little help, {name} ___ to {task}.","role":"other","kind":"main_clause","children":[{"text":"With a little help, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "Yesterday, {name} ___ to {task} before lunch.",
         "It took a while, but {name} finally ___ to {task} yesterday.",
@@ -492,6 +516,10 @@
       "explanation": "Yesterday is a finished past time. The past form of manage is managed."
     },
     "6": {
+      "structures": [
+        {"sentence":[{"text":"I ","role":"subject"},{"text":"promise ","role":"predicate"},{"text":"I ___ {name} to {task} tomorrow.","role":"object","kind":"noun_clause","children":[{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"{name} ","role":"object"},{"text":"to {task} ","role":"object_complement","kind":"infinitive_phrase"},{"text":"tomorrow.","role":"adverbial"}]}]},
+        {"sentence":[{"text":"Don't worry. ","role":"other"},{"text":"I ","role":"subject"},{"text":"promise ","role":"predicate"},{"text":"I ___ {name} to {task} first thing tomorrow.","role":"object","kind":"noun_clause","children":[{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"{name} ","role":"object"},{"text":"to {task} ","role":"object_complement","kind":"infinitive_phrase"},{"text":"first thing tomorrow.","role":"adverbial"}]}]}
+      ],
       "sentences": [
         "I promise I ___ {name} to {task} tomorrow.",
         "Don't worry. I promise I ___ {name} to {task} first thing tomorrow."
@@ -505,6 +533,10 @@
       "explanation": "Use will with the base form remind for a promise about tomorrow."
     },
     "7": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"for a chance ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task} ","role":"attributive","kind":"infinitive_phrase"},{"text":"since noon ","role":"adverbial"},{"text":"and ","role":"connector"},{"text":"is ","role":"predicate"},{"text":"still ","role":"adverbial"},{"text":"waiting.","role":"predicate"}]},
+        {"sentence":[{"text":"Is {name} still waiting? ","role":"other","kind":"main_clause","children":[{"text":"Is ","role":"auxiliary"},{"text":"{name} ","role":"subject"},{"text":"still ","role":"adverbial"},{"text":"waiting? ","role":"predicate"}]},{"text":"Yes, {name} ___ since noon for a chance to {task}.","role":"other","kind":"main_clause","children":[{"text":"Yes, ","role":"other"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"since noon ","role":"adverbial"},{"text":"for a chance ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "{name} ___ for a chance to {task} since noon and is still waiting.",
         "Is {name} still waiting? Yes, {name} ___ since noon for a chance to {task}."
@@ -518,6 +550,10 @@
       "explanation": "Since noon and still waiting show an ongoing activity. Use has been followed by waiting."
     },
     "8": {
+      "structures": [
+        {"sentence":[{"text":"At six yesterday, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"when the lights went out.","role":"adverbial","kind":"adverbial_clause","children":[{"text":"when ","role":"connector"},{"text":"the lights ","role":"subject"},{"text":"went out.","role":"predicate"}]}]},
+        {"sentence":[{"text":"When the lights went out last night, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"When ","role":"connector"},{"text":"the lights ","role":"subject"},{"text":"went out ","role":"predicate"},{"text":"last night, ","role":"adverbial"}]},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "At six yesterday, {name} ___ ready to {task} when the lights went out.",
         "When the lights went out last night, {name} ___ ready to {task}."
@@ -531,6 +567,10 @@
       "explanation": "The preparation was in progress when the lights went out. Use was getting with a singular subject."
     },
     "9": {
+      "structures": [
+        {"sentence":[{"text":"By the time I called yesterday, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"By the time ","role":"connector"},{"text":"I ","role":"subject"},{"text":"called ","role":"predicate"},{"text":"yesterday, ","role":"adverbial"}]},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"auxiliary"},{"text":"already ","role":"adverbial"},{"text":"decided ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"I called too late. ","role":"other","kind":"main_clause","children":[{"text":"I ","role":"subject"},{"text":"called ","role":"predicate"},{"text":"too late. ","role":"adverbial"}]},{"text":"{name} ___ already decided to {task} before I rang.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"auxiliary"},{"text":"already ","role":"adverbial"},{"text":"decided ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"before I rang.","role":"adverbial","kind":"adverbial_clause","children":[{"text":"before ","role":"connector"},{"text":"I ","role":"subject"},{"text":"rang.","role":"predicate"}]}]}]}
+      ],
       "sentences": [
         "By the time I called yesterday, {name} ___ already decided to {task}.",
         "I called too late. {name} ___ already decided to {task} before I rang."
@@ -544,6 +584,10 @@
       "explanation": "The decision came before the phone call. Use had with the past participle decided."
     },
     "10": {
+      "structures": [
+        {"sentence":[{"text":"When the doors opened, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"When ","role":"connector"},{"text":"the doors ","role":"subject"},{"text":"opened, ","role":"predicate"}]},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"all morning ","role":"adverbial"},{"text":"for a chance ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Until the manager arrived yesterday, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"Until ","role":"connector"},{"text":"the manager ","role":"subject"},{"text":"arrived ","role":"predicate"},{"text":"yesterday, ","role":"adverbial"}]},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"for over an hour ","role":"adverbial","kind":"prepositional_phrase"},{"text":"for permission ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "When the doors opened, {name} ___ all morning for a chance to {task}.",
         "Until the manager arrived yesterday, {name} ___ for over an hour for permission to {task}."
@@ -557,6 +601,10 @@
       "explanation": "The wait lasted up to a past event. The past perfect continuous uses had been followed by waiting."
     },
     "11": {
+      "structures": [
+        {"sentence":[{"text":"This time tomorrow, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to the group ","role":"complement","kind":"prepositional_phrase"},{"text":"how to {task}.","role":"object","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Please avoid calling at this time tomorrow. ","role":"other","kind":"main_clause","children":[{"text":"Please ","role":"adverbial"},{"text":"avoid ","role":"predicate"},{"text":"calling at this time tomorrow. ","role":"object","kind":"gerund_phrase"}]},{"text":"{name} ___ how to {task}.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"how to {task}.","role":"object","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "This time tomorrow, {name} ___ to the group how to {task}.",
         "Please avoid calling at this time tomorrow. {name} ___ how to {task}."
@@ -570,6 +618,10 @@
       "explanation": "At this time tomorrow places the explanation in progress in the future. Use will be followed by explaining."
     },
     "12": {
+      "structures": [
+        {"sentence":[{"text":"By next Friday, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"all the preparations ","role":"object","kind":"noun_phrase"},{"text":"needed to {task}.","role":"attributive","kind":"participial_phrase"}]},
+        {"sentence":[{"text":"Once the day is over, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"Once ","role":"connector"},{"text":"the day ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"over, ","role":"predicative"}]},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"the final steps ","role":"object","kind":"noun_phrase"},{"text":"required to {task}.","role":"attributive","kind":"participial_phrase"}]}
+      ],
       "sentences": [
         "By next Friday, {name} ___ all the preparations needed to {task}.",
         "Once the day is over, {name} ___ the final steps required to {task}."
@@ -583,6 +635,10 @@
       "explanation": "Use will have and the past participle completed for work finished by a future deadline."
     },
     "13": {
+      "structures": [
+        {"sentence":[{"text":"By noon tomorrow, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"for a full week.","role":"adverbial"}]},
+        {"sentence":[{"text":"At this time next month, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"for three weeks.","role":"adverbial"}]}
+      ],
       "sentences": [
         "By noon tomorrow, {name} ___ to {task} for a full week.",
         "At this time next month, {name} ___ to {task} for three weeks."
@@ -596,6 +652,11 @@
       "explanation": "The action continues up to a future point. Use will have been followed by the -ing form of try."
     },
     "15": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"has ","role":"predicate"},{"text":"a plan ","role":"object"},{"text":"for tomorrow ","role":"attributive","kind":"prepositional_phrase"},{"text":"and ","role":"connector"},{"text":"___ going to {task} ","role":"predicate","kind":"verb_phrase"},{"text":"first.","role":"adverbial"}]},
+        {"sentence":[{"text":"What is the plan? ","role":"other","kind":"main_clause","children":[{"text":"What ","role":"predicative"},{"text":"is ","role":"predicate"},{"text":"the plan? ","role":"subject"}]},{"text":"After lunch, {name} ___ going to {task}.","role":"other","kind":"main_clause","children":[{"text":"After lunch, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ going to {task}.","role":"predicate","kind":"verb_phrase"}]}]},
+        {"sentence":[{"text":"It's all arranged. ","role":"other","kind":"main_clause","children":[{"text":"It","role":"subject"},{"text":"'s ","role":"predicate"},{"text":"all ","role":"adverbial"},{"text":"arranged. ","role":"predicative"}]},{"text":"{name} ___ going to {task} on Friday.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ going to {task} ","role":"predicate","kind":"verb_phrase"},{"text":"on Friday.","role":"adverbial"}]}]}
+      ],
       "sentences": [
         "{name} has a plan for tomorrow and ___ going to {task} first.",
         "What is the plan? After lunch, {name} ___ going to {task}.",
@@ -610,6 +671,10 @@
       "explanation": "The plan is already made. Use is going to with a singular third-person subject."
     },
     "16": {
+      "structures": [
+        {"sentence":[{"text":"Just a second! ","role":"other"},{"text":"{name} ","role":"subject"},{"text":"is ___ to {task} ","role":"predicate","kind":"verb_phrase"},{"text":"right now.","role":"adverbial"}]},
+        {"sentence":[{"text":"Can we talk later? ","role":"other","kind":"main_clause","children":[{"text":"Can ","role":"auxiliary"},{"text":"we ","role":"subject"},{"text":"talk ","role":"predicate"},{"text":"later? ","role":"adverbial"}]},{"text":"{name} is just ___ to {task}.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"just ","role":"adverbial"},{"text":"___ to {task}.","role":"predicate"}]}]}
+      ],
       "sentences": [
         "Just a second! {name} is ___ to {task} right now.",
         "Can we talk later? {name} is just ___ to {task}."
@@ -623,6 +688,10 @@
       "explanation": "Be about to plus a base verb describes an action that will start very soon."
     },
     "17": {
+      "structures": [
+        {"sentence":[{"text":"Of all the volunteers, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"{name} ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"___ willing ","role":"predicative","kind":"adjective_phrase"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Of all the people here, who is ___ willing to {task}? ","role":"other","kind":"main_clause","children":[{"text":"Of all the people here, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"who ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"___ willing ","role":"predicative","kind":"adjective_phrase"},{"text":"to {task}? ","role":"complement","kind":"infinitive_phrase"}]},{"text":"I think it's {name}.","role":"other","kind":"main_clause","children":[{"text":"I ","role":"subject"},{"text":"think ","role":"predicate"},{"text":"it's {name}.","role":"object","kind":"noun_clause","children":[{"text":"it","role":"subject"},{"text":"'s ","role":"predicate"},{"text":"{name}.","role":"predicative"}]}]}]}
+      ],
       "sentences": [
         "Of all the volunteers, {name} is ___ willing to {task}.",
         "Of all the people here, who is ___ willing to {task}? I think it's {name}."
@@ -636,6 +705,9 @@
       "explanation": "Of all compares one person with the whole group. Use the most before willing."
     },
     "18": {
+      "structures": [
+        {"options":[[{"text":"{name} ","role":"subject"},{"text":"usually ","role":"adverbial"},{"text":"offers ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}],[{"text":"{name} ","role":"subject"},{"text":"usually ","role":"adverbial"},{"text":"offer ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}],[{"text":"Usually ","role":"adverbial"},{"text":"offers ","role":"predicate"},{"text":"{name} ","role":"subject"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}],[{"text":"{name} ","role":"subject"},{"text":"usually ","role":"adverbial"},{"text":"to offers ","role":"predicate"},{"text":"{task}.","role":"object"}]]}
+      ],
       "sentences": [
         "Choose the sentence with the usual position of the frequency adverb."
       ],
@@ -648,6 +720,10 @@
       "explanation": "Put “usually” after the subject and before the main verb “offers”. The singular subject requires “offers”."
     },
     "19": {
+      "structures": [
+        {"sentence":[{"text":"The rules are strict. ","role":"other","kind":"main_clause","children":[{"text":"The rules ","role":"subject"},{"text":"are ","role":"predicate"},{"text":"strict. ","role":"predicative"}]},{"text":"{name} ___ get permission to {task}.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ get ","role":"predicate","kind":"verb_phrase"},{"text":"permission ","role":"object"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"Before attempting to {task}, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ get ","role":"predicate","kind":"verb_phrase"},{"text":"permission ","role":"object"},{"text":"from the supervisor.","role":"complement","kind":"prepositional_phrase"}]}
+      ],
       "sentences": [
         "The rules are strict. {name} ___ get permission to {task}.",
         "Before attempting to {task}, {name} ___ get permission from the supervisor."
@@ -661,6 +737,10 @@
       "explanation": "Must expresses a requirement and takes the base form get, without to."
     },
     "20": {
+      "structures": [
+        {"sentence":[{"text":"How ___ time ","role":"object","kind":"noun_phrase"},{"text":"does ","role":"auxiliary"},{"text":"{name} ","role":"subject"},{"text":"need ","role":"predicate"},{"text":"to {task}?","role":"adverbial","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Can ","role":"auxiliary"},{"text":"you ","role":"subject"},{"text":"tell ","role":"predicate"},{"text":"me ","role":"indirect_object"},{"text":"how ___ time {name} has left to {task}?","role":"direct_object","kind":"noun_clause","children":[{"text":"how ___ time ","role":"object","kind":"noun_phrase"},{"text":"{name} ","role":"subject"},{"text":"has ","role":"predicate"},{"text":"left ","role":"object_complement"},{"text":"to {task}?","role":"adverbial","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "How ___ time does {name} need to {task}?",
         "Can you tell me how ___ time {name} has left to {task}?"
@@ -674,6 +754,10 @@
       "explanation": "Time refers to a duration here. Ask how much with an uncountable noun."
     },
     "21": {
+      "structures": [
+        {"sentence":[{"text":"If {name} has time tomorrow, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"If ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"has ","role":"predicate"},{"text":"time ","role":"object"},{"text":"tomorrow, ","role":"adverbial"}]},{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"them ","role":"indirect_object"},{"text":"how to {task}.","role":"direct_object","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"If {name} comes in early tomorrow, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"If ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"comes in ","role":"predicate"},{"text":"early tomorrow, ","role":"adverbial"}]},{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"them ","role":"indirect_object"},{"text":"how to {task}.","role":"direct_object","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "If {name} has time tomorrow, I ___ them how to {task}.",
         "If {name} comes in early tomorrow, I ___ them how to {task}."
@@ -687,6 +771,10 @@
       "explanation": "A real future possibility uses if with the present simple, followed by will and a base verb."
     },
     "22": {
+      "structures": [
+        {"sentence":[{"text":"{name} said, “I am ready to {task}.” ","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"said, ","role":"predicate"},{"text":"“I am ready to {task}.” ","role":"object","kind":"noun_clause","children":[{"text":"“I ","role":"subject"},{"text":"am ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task}.” ","role":"complement","kind":"infinitive_phrase"}]}]},{"text":"With tense backshift, {name} said they ___ ready.","role":"other","kind":"main_clause","children":[{"text":"With tense backshift, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"{name} ","role":"subject"},{"text":"said ","role":"predicate"},{"text":"they ___ ready.","role":"object","kind":"noun_clause","children":[{"text":"they ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready.","role":"predicative"}]}]}]},
+        {"sentence":[{"text":"“I am ready to {task},” said {name}. ","role":"other","kind":"main_clause","children":[{"text":"“I am ready to {task},” ","role":"object","kind":"noun_clause","children":[{"text":"“I ","role":"subject"},{"text":"am ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task},” ","role":"complement","kind":"infinitive_phrase"}]},{"text":"said ","role":"predicate"},{"text":"{name}. ","role":"subject"}]},{"text":"Complete the report with backshift. ","role":"other","kind":"main_clause","children":[{"text":"Complete ","role":"predicate"},{"text":"the report ","role":"object"},{"text":"with backshift. ","role":"adverbial"}]},{"text":"{name} said they ___ ready.","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"said ","role":"predicate"},{"text":"they ___ ready.","role":"object","kind":"noun_clause","children":[{"text":"they ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready.","role":"predicative"}]}]}]}
+      ],
       "sentences": [
         "{name} said, “I am ready to {task}.” With tense backshift, {name} said they ___ ready.",
         "“I am ready to {task},” said {name}. Complete the report with backshift. {name} said they ___ ready."
@@ -700,6 +788,10 @@
       "explanation": "With backshift, am moves into the past. The pronoun they takes were."
     },
     "23": {
+      "structures": [
+        {"sentence":[{"text":"Yesterday, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"by the team leader.","role":"adverbial"}]},
+        {"sentence":[{"text":"During yesterday's meeting, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"by the team leader ","role":"adverbial"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "Yesterday, {name} ___ to {task} by the team leader.",
         "During yesterday's meeting, {name} ___ by the team leader to {task}."
@@ -713,6 +805,10 @@
       "explanation": "The team leader made the request. The person who received it is the subject, so use was asked."
     },
     "24": {
+      "structures": [
+        {"sentence":[{"text":"{name} forgot to {task} yesterday. ","role":"other","kind":"main_clause","children":[{"text":"{name} ","role":"subject"},{"text":"forgot ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"yesterday. ","role":"adverbial"}]},{"text":"I ___ them, but I forgot too.","role":"other","kind":"main_clause","children":[{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"them, ","role":"object"},{"text":"but I forgot too.","role":"other","kind":"coordinate_clause","children":[{"text":"but ","role":"connector"},{"text":"I ","role":"subject"},{"text":"forgot ","role":"predicate"},{"text":"too.","role":"adverbial"}]}]}]},
+        {"sentence":[{"text":"I knew {name} needed to {task} yesterday. ","role":"other","kind":"main_clause","children":[{"text":"I ","role":"subject"},{"text":"knew ","role":"predicate"},{"text":"{name} needed to {task} yesterday. ","role":"object","kind":"noun_clause","children":[{"text":"{name} ","role":"subject"},{"text":"needed ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"yesterday. ","role":"adverbial"}]}]},{"text":"I ___ them, but I never did.","role":"other","kind":"main_clause","children":[{"text":"I ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"them, ","role":"object"},{"text":"but I never did.","role":"other","kind":"coordinate_clause","children":[{"text":"but ","role":"connector"},{"text":"I ","role":"subject"},{"text":"never ","role":"adverbial"},{"text":"did.","role":"predicate"}]}]}]}
+      ],
       "sentences": [
         "{name} forgot to {task} yesterday. I ___ them, but I forgot too.",
         "I knew {name} needed to {task} yesterday. I ___ them, but I never did."
@@ -726,6 +822,10 @@
       "explanation": "To express regret about a missed action, use should have with the past participle reminded."
     },
     "25": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"the person ","role":"predicative"},{"text":"___ offered to {task}.","role":"attributive","kind":"relative_clause","children":[{"text":"___ ","role":"subject"},{"text":"offered ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"Do you remember the person ___ offered to {task}? ","role":"other","kind":"main_clause","children":[{"text":"Do ","role":"auxiliary"},{"text":"you ","role":"subject"},{"text":"remember ","role":"predicate"},{"text":"the person ","role":"object"},{"text":"___ offered to {task}? ","role":"attributive","kind":"relative_clause","children":[{"text":"___ ","role":"subject"},{"text":"offered ","role":"predicate"},{"text":"to {task}? ","role":"object","kind":"infinitive_phrase"}]}]},{"text":"That was {name}.","role":"other","kind":"main_clause","children":[{"text":"That ","role":"subject"},{"text":"was ","role":"predicate"},{"text":"{name}.","role":"predicative"}]}]}
+      ],
       "sentences": [
         "{name} is the person ___ offered to {task}.",
         "Do you remember the person ___ offered to {task}? That was {name}."
@@ -739,6 +839,10 @@
       "explanation": "The relative pronoun is the subject of offered and refers to a person. Use who."
     },
     "26": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"stayed behind ","role":"predicate"},{"text":"___ there was still time to {task}.","role":"adverbial","kind":"adverbial_clause","children":[{"text":"___ ","role":"connector"},{"text":"there ","role":"other"},{"text":"was ","role":"predicate"},{"text":"still ","role":"adverbial"},{"text":"time ","role":"subject"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"I ","role":"subject"},{"text":"called ","role":"predicate"},{"text":"{name} ","role":"object"},{"text":"___ I wanted to know how to {task}.","role":"adverbial","kind":"adverbial_clause","children":[{"text":"___ ","role":"connector"},{"text":"I ","role":"subject"},{"text":"wanted ","role":"predicate"},{"text":"to know how to {task}.","role":"object","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "{name} stayed behind ___ there was still time to {task}.",
         "I called {name} ___ I wanted to know how to {task}."
@@ -752,6 +856,10 @@
       "explanation": "Because introduces a reason stated as a full clause. Because of and despite need a noun phrase here."
     },
     "27": {
+      "structures": [
+        {"sentence":[{"text":"If {name} had remembered to {task} yesterday, ","role":"adverbial","kind":"adverbial_clause","children":[{"text":"If ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"had remembered ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"yesterday, ","role":"adverbial"}]},{"text":"we ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"the problem ","role":"object"},{"text":"sooner.","role":"adverbial"}]},
+        {"sentence":[{"text":"We ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"the problem ","role":"object"},{"text":"sooner ","role":"adverbial"},{"text":"if {name} had tried to {task} earlier that day.","role":"adverbial","kind":"adverbial_clause","children":[{"text":"if ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"had tried ","role":"predicate"},{"text":"to {task} ","role":"object","kind":"infinitive_phrase"},{"text":"earlier that day.","role":"adverbial"}]}]}
+      ],
       "sentences": [
         "If {name} had remembered to {task} yesterday, we ___ the problem sooner.",
         "We ___ the problem sooner if {name} had tried to {task} earlier that day."
@@ -765,6 +873,10 @@
       "explanation": "This imagines a different past. Use would have with the past participle noticed in the result clause."
     },
     "28": {
+      "structures": [
+        {"sentence":[{"text":"Never before ","role":"adverbial"},{"text":"___ ","role":"subject_predicate"},{"text":"so eager ","role":"predicative","kind":"adjective_phrase"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"Never before ","role":"adverbial"},{"text":"___ ","role":"subject_predicate"},{"text":"so determined ","role":"predicative","kind":"adjective_phrase"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]}
+      ],
       "sentences": [
         "Never before ___ so eager to {task}.",
         "Never before ___ so determined to {task}."
@@ -778,6 +890,10 @@
       "explanation": "Fronted never before requires inversion. Put had before the subject, followed by been."
     },
     "29": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"used ","role":"predicative"},{"text":"to ___ up early ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task}.","role":"adverbial","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"After months of practice, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"is ","role":"predicate"},{"text":"used ","role":"predicative"},{"text":"to ___ ready ","role":"complement","kind":"prepositional_phrase"},{"text":"to {task} ","role":"adverbial","kind":"infinitive_phrase"},{"text":"without help.","role":"adverbial"}]}
+      ],
       "sentences": [
         "{name} is used to ___ up early to {task}.",
         "After months of practice, {name} is used to ___ ready to {task} without help."
@@ -791,6 +907,10 @@
       "explanation": "In be used to, to is a preposition. Follow it with the -ing form getting."
     },
     "30": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"is believed ","role":"predicate","kind":"verb_phrase"},{"text":"___ asked to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"last week.","role":"adverbial"}]},
+        {"sentence":[{"text":"According to the report, ","role":"adverbial","kind":"prepositional_phrase"},{"text":"{name} ","role":"subject"},{"text":"is said ","role":"predicate","kind":"verb_phrase"},{"text":"___ asked to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"earlier that day.","role":"adverbial"}]}
+      ],
       "sentences": [
         "{name} is believed ___ asked to {task} last week.",
         "According to the report, {name} is said ___ asked to {task} earlier that day."
@@ -804,6 +924,10 @@
       "explanation": "The reported request happened earlier. Use the perfect passive infinitive to have been asked."
     },
     "31": {
+      "structures": [
+        {"sentence":[{"text":"Use the formal subjunctive. ","role":"other"},{"text":"It ","role":"dummy_subject"},{"text":"is ","role":"predicate"},{"text":"essential ","role":"predicative"},{"text":"that {name} ___ ready to {task}.","role":"subject","kind":"noun_clause","children":[{"text":"that ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"Use the formal subjunctive. ","role":"other"},{"text":"The committee ","role":"subject"},{"text":"insists ","role":"predicate"},{"text":"that {name} ___ allowed to {task}.","role":"object","kind":"noun_clause","children":[{"text":"that ","role":"connector"},{"text":"{name} ","role":"subject"},{"text":"___ allowed ","role":"predicate","kind":"verb_phrase"},{"text":"to {task}.","role":"complement","kind":"infinitive_phrase"}]}]}
+      ],
       "sentences": [
         "Use the formal subjunctive. It is essential that {name} ___ ready to {task}.",
         "Use the formal subjunctive. The committee insists that {name} ___ allowed to {task}."
@@ -817,6 +941,12 @@
       "explanation": "The mandative subjunctive takes the base form be even with a singular subject."
     },
     "32": {
+      "structures": [
+        {"sentence":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"ready ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"now.","role":"adverbial"}]},
+        {"sentence":[{"text":"Where ","role":"adverbial"},{"text":"___ ","role":"auxiliary"},{"text":"{name} ","role":"subject"},{"text":"going to {task}?","role":"predicate"}]},
+        {"sentence":[{"text":"I ","role":"subject"},{"text":"think ","role":"predicate"},{"text":"{name} ___ the next person to {task}.","role":"object","kind":"noun_clause","children":[{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"the next person ","role":"predicative"},{"text":"to {task}.","role":"attributive","kind":"infinitive_phrase"}]}]},
+        {"sentence":[{"text":"Today, ","role":"adverbial"},{"text":"{name} ","role":"subject"},{"text":"___ ","role":"predicate"},{"text":"free ","role":"predicative"},{"text":"to {task} ","role":"complement","kind":"infinitive_phrase"},{"text":"after lunch.","role":"adverbial"}]}
+      ],
       "sentences": [
         "{name} ___ ready to {task} now.",
         "Where ___ {name} going to {task}?",
@@ -832,6 +962,10 @@
       "explanation": "A single person's name is a third-person singular subject, so use is."
     },
     "33": {
+      "structures": [
+        {"sentence":[{"text":"___ ","role":"predicate"},{"text":"two ways ","role":"subject","kind":"noun_phrase"},{"text":"for {name} to {task}.","role":"attributive","kind":"infinitive_phrase"}]},
+        {"sentence":[{"text":"___ ","role":"predicate"},{"text":"two different ways ","role":"subject","kind":"noun_phrase"},{"text":"for {name} to {task} ","role":"attributive","kind":"infinitive_phrase"},{"text":"without help.","role":"adverbial"}]}
+      ],
       "sentences": [
         "___ two ways for {name} to {task}.",
         "___ two different ways for {name} to {task} without help."
@@ -845,6 +979,9 @@
       "explanation": "Two ways is plural, so the correct form is there are."
     },
     "34": {
+      "structures": [
+        {"options":[[{"text":"{name} ","role":"subject"},{"text":"wants ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}],[{"text":"{name} ","role":"subject"},{"text":"want ","role":"predicate"},{"text":"to {task}.","role":"object","kind":"infinitive_phrase"}],[{"text":"{name} ","role":"subject"},{"text":"to wants ","role":"predicate"},{"text":"{task}.","role":"object"}],[{"text":"To wants ","role":"predicate"},{"text":"{name} ","role":"subject"},{"text":"{task}.","role":"object"}]]}
+      ],
       "sentences": [
         "Choose the sentence with the correct word order."
       ],

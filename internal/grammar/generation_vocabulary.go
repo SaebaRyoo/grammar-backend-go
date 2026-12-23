@@ -140,7 +140,11 @@ func (s *vocabularySampler) pick(scene, level, custom string, count int) (Vocabu
 		}
 	}
 	s.units[key(unit)]++
-	words := slices.Clone(unit.Words)
+	unit.Words = s.sampleWords(slices.Clone(unit.Words), level, preferred, count)
+	return unit, nil
+}
+
+func (s *vocabularySampler) sampleWords(words []string, level string, preferred map[string]bool, count int) []string {
 	rand.Shuffle(len(words), func(i, j int) { words[i], words[j] = words[j], words[i] })
 	slices.SortStableFunc(words, func(a, b string) int {
 		if preferred[a] != preferred[b] {
@@ -157,11 +161,40 @@ func (s *vocabularySampler) pick(scene, level, custom string, count int) (Vocabu
 		}
 		return 0
 	})
-	unit.Words = slices.Clone(words[:min(count, len(words))])
-	for _, word := range unit.Words {
+	words = words[:min(count, len(words))]
+	for _, word := range words {
 		s.words[word]++
 	}
-	return unit, nil
+	return slices.Clone(words)
+}
+
+// Retry within one unit of the same scene and level. Neither the shared
+// catalog nor the original session plan may be shuffled or overwritten.
+func (catalog vocabularyCatalog) replacementWords(scene, level string, original []string) []string {
+	pool := catalog[vocabularySceneID(scene)][vocabularyBook(level)]
+	excluded := make(map[string]bool, len(original))
+	for _, word := range original {
+		excluded[lexicalText(word)] = true
+	}
+	var best []string
+	for _, i := range rand.Perm(len(pool)) {
+		var fresh []string
+		for _, word := range pool[i].Words {
+			if !excluded[lexicalText(word)] {
+				fresh = append(fresh, word)
+			}
+		}
+		if len(fresh) > len(best) {
+			best = fresh
+		}
+		if len(best) >= 3 {
+			break
+		}
+	}
+	if len(best) == 0 {
+		return nil
+	}
+	return newVocabularySampler(catalog).sampleWords(best, level, nil, 3)
 }
 
 func (g *Generator) prepareVocabulary(input *TrainingInput) error {
@@ -207,6 +240,21 @@ func usesVocabulary(text string, words []string) bool {
 	sentence := lexicalText(text)
 	for _, word := range words {
 		if strings.Contains(sentence, lexicalText(word)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Accept only forms listed for the assigned headword. A lookup alias such as
+// "saw" must not expand to every form of a different entry such as "see".
+func (d sentenceGlossary) usesAssignedWord(text string, words []string) bool {
+	if usesVocabulary(text, words) {
+		return true
+	}
+	for _, word := range words {
+		key := strings.ToLower(word)
+		if entry := d[key]; entry != nil && entry.Word == key && usesVocabulary(text, entry.Forms) {
 			return true
 		}
 	}

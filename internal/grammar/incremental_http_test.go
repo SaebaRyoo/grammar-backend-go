@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -96,13 +97,13 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		writeAI(t, w, []wireQuestion{q})
 	}))
 	defer model.Close()
-	content := generationFixtureContent()
 	config := Config{DeepSeekKey: "test-only", DeepSeekBase: model.URL, DataRoot: root}
-	vocabulary, err := loadVocabulary(root)
+	generator, err := LoadGenerator(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	generator := &Generator{Config: config, Content: content, Vocabulary: vocabulary, Client: model.Client()}
+	generator.Content = generationFixtureContent()
+	generator.Client = model.Client()
 	api := httptest.NewServer(NewServer(config, store, generator).Handler())
 	defer api.Close()
 	type result struct {
@@ -145,26 +146,53 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if len(session.Questions) != 5 || session.QuestionCount != 20 || calls.Load() != 5 {
 		t.Fatalf("initial response did not stop at5: %d/%d calls%d", len(session.Questions), session.QuestionCount, calls.Load())
 	}
-	var public map[string]any
-	_ = json.Unmarshal(created.data, &public)
-	if _, ok := public["generationPlan"]; ok {
-		t.Fatal("private plan exposed")
-	}
-	for _, q := range public["questions"].([]any) {
-		if _, ok := q.(map[string]any)["answer"]; ok {
-			t.Fatal("answer exposed")
+	checkPublic := func(data []byte, count int) {
+		t.Helper()
+		var public struct {
+			GenerationPlan json.RawMessage `json:"generationPlan"`
+			Questions      []struct {
+				Answer   json.RawMessage `json:"answer"`
+				Sentence string          `json:"sentence"`
+				Glosses  questionGlosses `json:"glosses"`
+			} `json:"questions"`
+		}
+		if err := json.Unmarshal(data, &public); err != nil || len(public.Questions) != count {
+			t.Fatalf("bad public session: %v", err)
+		}
+		if public.GenerationPlan != nil {
+			t.Fatal("private plan exposed")
+		}
+		for _, q := range public.Questions {
+			if q.Answer != nil {
+				t.Fatal("answer exposed")
+			}
+			// The mock model places its assigned term in parentheses.
+			hits := q.Glosses.Sentence
+			if len(hits) == 0 || !strings.HasSuffix(q.Sentence, "("+hits[len(hits)-1].Text+")") {
+				t.Fatalf("assigned term missing from sentence glosses: %q", q.Sentence)
+			}
 		}
 	}
+	checkPublic(created.data, 5)
 	saved, err := store.GetSession(context.Background(), session.ID, owner)
 	if err != nil || saved.GenerationPlan == nil || len(saved.GenerationPlan.Vocabulary) != 20 || !reflect.DeepEqual(saved.GenerationPlan.Input.Scenes, selected) {
 		t.Fatal("generation plan did not persist scenarios", err)
 	}
 	base := "/api/v1/training/" + session.ID
 	refill := func(cursor int) result { return request(base+"/refill", map[string]int{"generatedCount": cursor}) }
+	var displayed [][]string
 	grade := func(q Exercise) {
-		result := request(base+"/answer", map[string]any{"questionId": q.ID, "choice": 0})
+		t.Helper()
+		first, _, _ := strings.Cut(examples[len(displayed)], " ")
+		choice := slices.Index(q.Options, first)
+		displayed = append(displayed, slices.Clone(q.Options))
+		result := request(base+"/answer", map[string]any{"questionId": q.ID, "choice": choice})
 		if result.status != 200 {
 			t.Fatalf("grade %d %s", result.status, result.data)
+		}
+		var attempt Attempt
+		if err := json.Unmarshal(result.data, &attempt); err != nil || !attempt.Correct || attempt.Answer != choice {
+			t.Fatalf("wrong answer for displayed options %v: %s", q.Options, result.data)
 		}
 	}
 	if early := refill(5); early.status != 200 || calls.Load() != 5 {
@@ -189,6 +217,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if next.status != 201 {
 		t.Fatalf("refill %d %s", next.status, next.data)
 	}
+	checkPublic(next.data, 10)
 	_ = json.Unmarshal(next.data, &session)
 	if len(session.Questions) != 10 || calls.Load() != 10 {
 		t.Fatal("wrong second batch")
@@ -242,6 +271,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 		grade(session.Questions[i])
 	}
 	finish := request(base, nil)
+	checkPublic(finish.data, 20)
 	_ = json.Unmarshal(finish.data, &session)
 	if !reflect.DeepEqual(session.Scenes, selected) || session.CustomScene != customScene {
 		t.Fatal("refill or resume lost selected scenarios")
@@ -252,5 +282,10 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	}
 	if session.CompletedAt == nil || len(session.Attempts) != 20 || calls.Load() != 25 {
 		t.Fatalf("wrong completion or repeated model work: attempts%d calls%d", len(session.Attempts), calls.Load())
+	}
+	for i, options := range displayed {
+		if !slices.Equal(session.Questions[i].Options, options) {
+			t.Fatalf("saved option order changed for question %d", i)
+		}
 	}
 }

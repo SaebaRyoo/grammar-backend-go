@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm/clause"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -193,9 +194,18 @@ func scanQuestion(row rowScanner) (Exercise, error) {
 	}
 	return q, err
 }
+
+// A graded blank can complete a phrase that was not visible before submission.
+// The original submission, retries and restored sessions use the same text.
+const attemptColumns = `a.question_id,a.rule_id,a.choice,a.correct,q.answer,q.explanation,a.answered_at,q.sentence,q.options->>q.answer`
+
 func scanAttempt(row rowScanner) (Attempt, error) {
 	var a Attempt
-	err := row.Scan(&a.QuestionID, &a.RuleID, &a.Choice, &a.Correct, &a.Answer, &a.Explanation, &a.AnsweredAt)
+	var sentence, answer string
+	err := row.Scan(&a.QuestionID, &a.RuleID, &a.Choice, &a.Correct, &a.Answer, &a.Explanation, &a.AnsweredAt, &sentence, &answer)
+	if err == nil && strings.Contains(sentence, "___") {
+		a.completed = strings.Replace(sentence, "___", answer, 1)
+	}
 	return a, err
 }
 
@@ -232,7 +242,7 @@ func (s *Store) GetSession(ctx context.Context, id, owner string) (*Session, err
 	if err != nil {
 		return nil, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT a.question_id,a.rule_id,a.choice,a.correct,q.answer,q.explanation,a.answered_at FROM training_attempts a JOIN training_questions q ON q.id=a.question_id AND q.session_id=a.session_id WHERE a.session_id=$1 ORDER BY a.answered_at`, id)
+	rows, err = tx.QueryContext(ctx, `SELECT `+attemptColumns+` FROM training_attempts a JOIN training_questions q ON q.id=a.question_id AND q.session_id=a.session_id WHERE a.session_id=$1 ORDER BY a.answered_at`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +289,7 @@ func (s *Store) SubmitAnswer(ctx context.Context, id, owner, questionID string, 
 	if sessionIsExpired(session) {
 		return empty, expiredError()
 	}
-	a, err := scanAttempt(tx.QueryRowContext(ctx, `SELECT a.question_id,a.rule_id,a.choice,a.correct,q.answer,q.explanation,a.answered_at FROM training_attempts a JOIN training_questions q ON q.id=a.question_id AND q.session_id=a.session_id WHERE a.session_id=$1 AND a.question_id=$2`, id, questionID))
+	a, err := scanAttempt(tx.QueryRowContext(ctx, `SELECT `+attemptColumns+` FROM training_attempts a JOIN training_questions q ON q.id=a.question_id AND q.session_id=a.session_id WHERE a.session_id=$1 AND a.question_id=$2`, id, questionID))
 	if err == nil {
 		if e := tx.Commit(); e != nil {
 			return empty, e
@@ -297,6 +307,9 @@ func (s *Store) SubmitAnswer(ctx context.Context, id, owner, questionID string, 
 		return empty, err
 	}
 	a = Attempt{QuestionID: questionID, RuleID: q.RuleID, Choice: choice, Correct: choice == q.Answer, Answer: q.Answer, Explanation: q.Explanation}
+	if strings.Contains(q.Sentence, "___") {
+		a.completed = completedExample(q)
+	}
 	fact := storedAttempt{SessionID: id, QuestionID: questionID, RuleID: q.RuleID, Choice: choice, Correct: a.Correct}
 	if err = tx.db.Clauses(clause.Returning{Columns: []clause.Column{{Name: "answered_at"}}}).Create(&fact).Error; err != nil {
 		return empty, err
@@ -384,6 +397,10 @@ func (s *Store) Cleanup(ctx context.Context, batchSize, maxBatches int, dryRun b
 		if _, err = s.DB.ExecContext(ctx, "DELETE FROM ai_jobs WHERE finished_at < $1", cutoff.Add(-24*time.Hour)); err != nil {
 			return result, err
 		}
+	}
+	result.Vocabulary, err = s.cleanupVocabulary(ctx, cutoff, batchSize, maxBatches, dryRun)
+	if err != nil {
+		return result, err
 	}
 	result.Expressions, err = s.cleanupExpressions(ctx, cutoff, batchSize, maxBatches, dryRun)
 	if err != nil {

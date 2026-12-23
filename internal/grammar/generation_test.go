@@ -36,11 +36,18 @@ func generationFixtureQuestions(start, end int) []wireQuestion {
 	}
 	return qs
 }
+func fixtureStructure(sentence string) *SentenceStructure {
+	first, rest, _ := strings.Cut(sentence, " ")
+	return &SentenceStructure{Sentence: []SentencePart{
+		{Text: first + " ", Role: "subject"}, {Text: rest, Role: "predicate"},
+	}}
+}
+
 func writeAI(t *testing.T, w http.ResponseWriter, questions []wireQuestion) {
 	t.Helper()
 	for index := range questions {
 		if questions[index].Structure == nil {
-			questions[index].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[index].Sentence, Role: "other", Kind: "main_clause"}}}
+			questions[index].Structure = fixtureStructure(questions[index].Sentence)
 		}
 	}
 	b, err := json.Marshal(map[string]any{"questions": questions})
@@ -48,6 +55,61 @@ func writeAI(t *testing.T, w http.ResponseWriter, questions []wireQuestion) {
 		t.Fatal(err)
 	}
 	json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(b)}}}})
+}
+
+func TestDraftContractAllowsShortStemsButRejectsMalformedQuestions(t *testing.T) {
+	job := questionJob{lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}}}
+	makeDraft := func() wireQuestion {
+		return wireQuestion{RuleID: 2, SectionID: "2-1", Sentence: "I ___ OK.", Answer: answerIndex(0),
+			Options: []string{"am", "is", "are", "be"}, Explanation: "Use am with I. I 与 am 搭配。"}
+	}
+	if _, err := job.validate(makeDraft(), nil); err != nil {
+		t.Fatal("a short sentence should reach review", err)
+	}
+	for _, change := range []func(*wireQuestion){
+		func(q *wireQuestion) { q.Sentence = " " },
+		func(q *wireQuestion) { q.Sentence = "I ____." },
+		func(q *wireQuestion) { q.Sentence = "I __." },
+		func(q *wireQuestion) { q.Sentence = "I ___ and ___." },
+		func(q *wireQuestion) { q.Options = q.Options[:3] },
+		func(q *wireQuestion) { q.Options[1] = " AM " },
+		func(q *wireQuestion) { q.Options[1] = "___" },
+		func(q *wireQuestion) { q.Options[1] = "" },
+		func(q *wireQuestion) { q.Answer = nil },
+		func(q *wireQuestion) { q.Answer = answerIndex(-1) },
+		func(q *wireQuestion) { q.Answer = answerIndex(4) },
+		func(q *wireQuestion) { q.Explanation = "     " },
+	} {
+		q := makeDraft()
+		change(&q)
+		if _, err := job.validate(q, nil); err == nil {
+			t.Errorf("malformed draft accepted: %+v", q)
+		}
+	}
+}
+
+func TestParallelReviewKeepsPendingExamplesOutOfAcceptedSet(t *testing.T) {
+	set := newQuestionSet(nil)
+	first := Exercise{Sentence: "Alex ___ home.", Options: []string{"walks"}}
+	second := Exercise{Sentence: "Sam ___ home.", Options: []string{"walks"}}
+	if _, ok := set.beginReview(&first); !ok {
+		t.Fatal("first draft unexpectedly blocked")
+	}
+	examples, ok := set.beginReview(&second)
+	if !ok || len(examples) != 1 || examples[0] != "Alex walks home." || len(set.examplesToAvoid()) != 0 {
+		t.Fatal("pending examples should be visible only for comparison", examples)
+	}
+	if set.finishReview(&first, false) || !set.finishReview(&second, true) || len(set.pending) != 0 {
+		t.Fatal("failed review retained")
+	}
+	for _, duplicate := range []Exercise{
+		{Sentence: " SAM   ___ home. ", Options: []string{"runs"}},
+		{Sentence: "___ walks home.", Options: []string{"Sam"}},
+	} {
+		if _, ok := set.beginReview(&duplicate); ok {
+			t.Fatal("duplicate stem or completed example reached review")
+		}
+	}
 }
 func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 	for _, provider := range []string{"deepseek", "openai"} {
@@ -208,6 +270,9 @@ func TestBankCatalogEveryRuleAndScenario(t *testing.T) {
 				seen[key] = true
 				if len(q.Options) != 4 || q.SectionID == "" {
 					t.Fatal("invalid bank exercise")
+				}
+				if err := validateSentenceStructure(q); err != nil {
+					t.Fatalf("invalid structure for bank %s rule%d: %v", scene, rule.ID, err)
 				}
 			}
 		}

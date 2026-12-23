@@ -334,6 +334,9 @@ func (a *Auth) authenticate(ctx context.Context, scope sessionScope, action, ema
 		if _, err = tx.ExecContext(ctx, "UPDATE ai_jobs SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
 			return User{}, "", time.Time{}, err
 		}
+		if _, err = tx.ExecContext(ctx, "UPDATE vocabulary_practices SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
+			return User{}, "", time.Time{}, err
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE expression_practices SET owner_key=$1 WHERE owner_key=$2", accountOwner, guestOwner); err != nil {
 			return User{}, "", time.Time{}, err
 		}

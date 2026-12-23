@@ -91,7 +91,7 @@ func (s *Server) claimAI(ctx context.Context) (*aiJob, error) {
 	defer tx.Rollback()
 	job := aiJob{Lease: NewID()}
 	err = tx.QueryRowContext(ctx, `WITH next AS (
-   SELECT id, CASE WHEN kind IN ('training','refill') THEN LEAST(5,$1::int) ELSE 1 END AS cost
+   SELECT id, CASE WHEN kind IN ('training','refill','vocabulary') THEN LEAST(5,$1::int) ELSE 1 END AS cost
    FROM ai_jobs WHERE finished_at IS NULL AND (state='queued' OR lease_until<=now())
    ORDER BY created_at,id LIMIT 1 FOR UPDATE
  ), used AS (
@@ -129,8 +129,12 @@ func (s *Server) performAI(ctx context.Context, job *aiJob) (result string, stat
 		return s.runTraining(ctx, identity, job.Input)
 	case "refill":
 		return s.runRefill(ctx, identity, job)
+	case "vocabulary":
+		return s.runVocabulary(ctx, job)
 	case "expression":
 		return s.runExpression(ctx, job)
+	case "textbook":
+		return s.runTextbook(ctx, job)
 	case "feedback":
 		return s.runFeedback(ctx, job.Owner, job.Input)
 	default:
@@ -183,9 +187,13 @@ func (s *Server) finishAI(ctx context.Context, job aiJob, result string, status 
 		return err
 	}
 	defer tx.Rollback()
+	var textbookResult any
+	if workErr == nil && job.textbookResult != nil {
+		textbookResult = jsonValue(job.textbookResult)
+	}
 	updated, err := tx.ExecContext(ctx, `UPDATE ai_jobs SET state=$3,status=$4,result_id=NULLIF($5,'')::uuid,error_code=$6,error_message=$7,
- payload=NULL,lease_id=NULL,lease_until=NULL,slots=0,finished_at=now()
- WHERE id=$1 AND lease_id=$2`, job.ID, job.Lease, state, status, result, code, message)
+ textbook_result=$8::jsonb,payload=NULL,lease_id=NULL,lease_until=NULL,slots=0,finished_at=now()
+ WHERE id=$1 AND lease_id=$2`, job.ID, job.Lease, state, status, result, code, message, textbookResult)
 	if err != nil {
 		return err
 	}

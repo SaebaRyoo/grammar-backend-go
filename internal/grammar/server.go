@@ -46,6 +46,14 @@ func LoadGenerator(config Config) (*Generator, error) {
 	if err != nil {
 		return nil, err
 	}
+	g.glossary, err = loadSentenceGlossary(config.DataRoot, g.Vocabulary)
+	if err != nil {
+		return nil, err
+	}
+	g.WordSources, err = loadWordSources(config.DataRoot)
+	if err != nil {
+		return nil, err
+	}
 	g.Bank, err = loadBank(bankRaw, g.Vocabulary)
 	if err != nil {
 		return nil, err
@@ -146,6 +154,11 @@ func (s *Server) Handler() http.Handler {
 			WriteJSON(w, 200, map[string]any{"deepseek": s.Config.DeepSeekKey != "", "openai": s.Config.OpenAIKey != "", "storage": "postgresql", "bank": true})
 		}))
 		api.POST("/training", wrapHTTP(s.createTraining))
+		api.POST("/textbook/review", wrapHTTP(s.checkTextbook))
+		api.GET("/vocabulary", wrapHTTP(s.vocabularyIndex))
+		api.POST("/vocabulary", wrapHTTP(s.createVocabulary))
+		api.GET("/vocabulary/:id", wrapHTTP(s.vocabularySession))
+		api.POST("/vocabulary/:id/:action", wrapHTTP(s.vocabularySession))
 		api.POST("/expression", wrapHTTP(s.createExpression))
 		api.GET("/expression/:id", wrapHTTP(s.getExpression))
 		api.POST("/expression/:id/feedback", wrapHTTP(s.reviewExpression))
@@ -427,7 +440,7 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 201, PublicSession(session))
+	WriteJSON(w, 201, s.Generator.glossary.publicSession(session))
 }
 func (s *Server) generateTraining(ctx context.Context, input TrainingInput, identity Identity, id string) (*Session, error) {
 	batch, err := s.Generator.generatePlanned(ctx, input, nil, nil, 5)
@@ -482,7 +495,7 @@ func (s *Server) getTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, &APIError{Status: 404, Message: "This session was not found in your practice history."})
 		return
 	}
-	WriteJSON(w, 200, PublicSession(session))
+	WriteJSON(w, 200, s.Generator.glossary.publicSession(session))
 }
 func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -512,7 +525,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 200, attempt)
+	WriteJSON(w, 200, s.Generator.glossary.graded(attempt))
 }
 func (s *Server) progress(w http.ResponseWriter, r *http.Request) {
 	zone, err := studyLocation(r.URL.Query().Get("timeZone"))

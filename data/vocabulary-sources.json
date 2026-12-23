@@ -1,0 +1,13 @@
+[
+  {
+    "id": "evu",
+    "name": "English Vocabulary in Use",
+    "file": "vocabulary.json",
+    "books": [
+      {"id":"elementary","name":"Elementary","level":"A1–A2","mix":["context","collocation","context","confusable","form"]},
+      {"id":"intermediate","name":"Pre-Intermediate & Intermediate","level":"B1","mix":["collocation","context","form","confusable","context"]},
+      {"id":"upper","name":"Upper-Intermediate","level":"B2","mix":["form","context","confusable","collocation","collocation"]},
+      {"id":"advanced","name":"Advanced","level":"C1","mix":["confusable","collocation","form","context","confusable"]}
+    ]
+  }
+]

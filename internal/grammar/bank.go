@@ -9,10 +9,11 @@ import (
 )
 
 type BankTemplate struct {
-	Sentences   []string `json:"sentences"`
-	Correct     string   `json:"correct"`
-	Wrong       []string `json:"wrong"`
-	Explanation string   `json:"explanation"`
+	Sentences   []string            `json:"sentences"`
+	Structures  []SentenceStructure `json:"structures"`
+	Correct     string              `json:"correct"`
+	Wrong       []string            `json:"wrong"`
+	Explanation string              `json:"explanation"`
 }
 
 type questionBank struct {
@@ -35,7 +36,14 @@ func loadBank(raw []byte, catalog vocabularyCatalog) (*questionBank, error) {
 		if len(rule.Sentences) == 0 || len(rule.Wrong) != 3 || rule.Correct == "" || rule.Explanation == "" {
 			return nil, fmt.Errorf("incomplete bank template for rule %d", id)
 		}
-		for _, sentence := range rule.Sentences {
+		if len(rule.Structures) != len(rule.Sentences) {
+			return nil, fmt.Errorf("missing bank structures for rule %d", id)
+		}
+		for i, sentence := range rule.Sentences {
+			q := Exercise{Sentence: sentence, Options: append([]string{rule.Correct}, rule.Wrong...), Structure: &rule.Structures[i]}
+			if err := prepareBankStructure(&q); err != nil {
+				return nil, fmt.Errorf("bank structure for rule %d, variant %d: %w", id, i+1, err)
+			}
 			complete := strings.Replace(sentence, "___", rule.Correct, 1)
 			if !strings.Contains(sentence, "___") {
 				complete = rule.Correct
@@ -58,6 +66,25 @@ func loadBank(raw []byte, catalog vocabularyCatalog) (*questionBank, error) {
 		}
 	}
 	return &bank, nil
+}
+
+// Templates are shared across requests. Copy every level before filling slots
+// or shuffling the four option annotations.
+func (s SentenceStructure) fillBankSlots(fill func(string) string) *SentenceStructure {
+	var expand func([]SentencePart) []SentencePart
+	expand = func(template []SentencePart) []SentencePart {
+		parts := slices.Clone(template)
+		for i := range parts {
+			parts[i].Text = fill(parts[i].Text)
+			parts[i].Children = expand(parts[i].Children)
+		}
+		return parts
+	}
+	result := &SentenceStructure{Sentence: expand(s.Sentence)}
+	for _, option := range s.Options {
+		result.Options = append(result.Options, expand(option))
+	}
+	return result
 }
 
 func resolveBankActions(patterns []string, units []VocabularyUnit) ([]string, error) {
@@ -145,19 +172,22 @@ func (g *Generator) generateBank(input TrainingInput) ([]Exercise, error) {
 			task := pool.actions[index]
 			// A repeated action gets a different name on its next pass.
 			name := names[(position+index*len(scenes)+pass)%len(names)]
-			sentence := template.Sentences[rounds[id]%len(template.Sentences)]
+			variant := rounds[id] % len(template.Sentences)
+			sentence := template.Sentences[variant]
 			fill := strings.NewReplacer("{task}", task, "{name}", name).Replace
 			options := []string{fill(template.Correct)}
 			for _, wrong := range template.Wrong {
 				options = append(options, fill(wrong))
 			}
-			rand.Shuffle(4, func(i, j int) { options[i], options[j] = options[j], options[i] })
 			section := sections[id][rounds[id]%len(sections[id])]
 			rounds[id]++
-			questions = append(questions, Exercise{
+			q := Exercise{
 				ID: NewID(), RuleID: id, SectionID: section, Sentence: fill(sentence),
-				Options: options, Answer: slices.Index(options, fill(template.Correct)), Explanation: template.Explanation,
-			})
+				Options: options, Answer: 0, Explanation: template.Explanation,
+				Structure: template.Structures[variant].fillBankSlots(fill),
+			}
+			q.shuffleOptions()
+			questions = append(questions, q)
 		}
 	}
 	return questions, nil

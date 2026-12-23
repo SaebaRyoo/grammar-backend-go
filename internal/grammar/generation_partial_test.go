@@ -30,7 +30,7 @@ func TestPartialGenerationPersistsApprovedQuestionsAndResumesMissingSlot(t *test
 			examples := incrementalExamples()
 			drafts := make([]atomic.Int32, tc.count)
 			reviews := make([]atomic.Int32, tc.count)
-			var firstPlan atomic.Pointer[plannedScenario]
+			var firstPlan, replacementPlan atomic.Pointer[plannedScenario]
 			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var body struct{ Messages []struct{ Content string } }
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) != 2 {
@@ -53,10 +53,22 @@ func TestPartialGenerationPersistsApprovedQuestionsAndResumesMissingSlot(t *test
 				}
 				d := parseDraft(t, body.Messages[1].Content)
 				i, plan := d.index(), d.ScenarioPlan[0]
-				if i == tc.reject && !firstPlan.CompareAndSwap(nil, &plan) && !reflect.DeepEqual(*firstPlan.Load(), plan) {
-					t.Errorf("changed vocabulary or scenario for position %d", i)
-				}
 				attempt := drafts[i].Add(1)
+				if i == tc.reject {
+					// Rewrites may change words locally. Resuming from the
+					// database must still recover the original assignment.
+					want := &firstPlan
+					if attempt == 3 || attempt == 4 {
+						initial := firstPlan.Load()
+						if plan.Scene != initial.Scene || plan.RuleID != initial.RuleID || slices.Equal(plan.Vocabulary, initial.Vocabulary) {
+							t.Errorf("wrong replacement plan for position %d: %+v", i, plan)
+						}
+						want = &replacementPlan
+					}
+					if !want.CompareAndSwap(nil, &plan) && !reflect.DeepEqual(*want.Load(), plan) {
+						t.Errorf("unexpected plan for position %d on attempt %d", i, attempt)
+					}
+				}
 				if attempt > 1 && attempt <= maxQuestionAttempts && len(d.RejectedQuestions) != 1 {
 					t.Error("lost review feedback for current draft")
 				}

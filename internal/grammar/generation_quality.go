@@ -1,10 +1,19 @@
 package grammar
 
 import (
-	"fmt"
-	"regexp"
+	"cmp"
+	"slices"
 	"strings"
+	"sync"
 )
+
+func wordNorm(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(s, "’", "'")), " "))
+}
+
+func singleGap(text string) bool {
+	return strings.Contains(text, "___") && strings.Count(text, "_") == 3 && strings.TrimSpace(text) != "___"
+}
 
 func completedExample(q Exercise) string {
 	if q.Answer < 0 || q.Answer >= len(q.Options) {
@@ -16,42 +25,15 @@ func completedExample(q Exercise) string {
 	return q.Options[q.Answer]
 }
 
-var properNames = regexp.MustCompile(`\b[A-Z][a-z]+\b`)
-var namedPerson = regexp.MustCompile(`\bnamed\s+[A-Z][a-z]+\b`)
-var numericWords = regexp.MustCompile(`\d+(?:[.:]\d+)*`)
-var notEnglish = regexp.MustCompile(`[^a-z\s]`)
-var whiteSpace = regexp.MustCompile(`\s+`)
-var preservedInitialWords = func() map[string]bool {
-	m := map[string]bool{}
-	for _, w := range strings.Fields("i he she it we they you the a an if when why what where how does do did is are was were will have has had by at on in before after never not there this these those that look please") {
-		m[w] = true
-	}
-	return m
-}()
-
-func exampleFingerprint(q Exercise) string {
-	text := namedPerson.ReplaceAllString(completedExample(q), "named PERSON")
-	text = properNames.ReplaceAllStringFunc(text, func(word string) string {
-		if preservedInitialWords[strings.ToLower(word)] {
-			return word
-		}
-		return "PERSON"
-	})
-	text = strings.ToLower(text)
-	text = numericWords.ReplaceAllString(text, "NUMBER")
-	text = notEnglish.ReplaceAllString(text, " ")
-	return strings.TrimSpace(whiteSpace.ReplaceAllString(text, " "))
-}
-func sequenceSimilarity[T comparable](a, b []T) float64 {
+func sequenceSimilarity(a, b []string) float64 {
 	if len(a) == 0 && len(b) == 0 {
 		return 1
 	}
-	previous := make([]int, len(b)+1)
+	previous, current := make([]int, len(b)+1), make([]int, len(b)+1)
 	for i := range previous {
 		previous[i] = i
 	}
 	for i := 1; i <= len(a); i++ {
-		current := make([]int, len(b)+1)
 		current[0] = i
 		for j := 1; j <= len(b); j++ {
 			cost := 0
@@ -60,25 +42,95 @@ func sequenceSimilarity[T comparable](a, b []T) float64 {
 			}
 			current[j] = min(current[j-1]+1, previous[j]+1, previous[j-1]+cost)
 		}
-		previous = current
+		previous, current = current, previous
 	}
 	return 1 - float64(previous[len(b)])/float64(max(len(a), len(b), 1))
 }
-func similarExamples(a, b string) bool {
-	aw, bw := strings.Fields(a), strings.Fields(b)
-	return a == b || sequenceSimilarity([]rune(a), []rune(b)) >= .84 || (min(len(aw), len(bw)) >= 7 && sequenceSimilarity(aw, bw) >= .75)
-}
-func assertExerciseDiversity(questions []Exercise) error {
-	fingerprints := make([]string, len(questions))
-	for i, q := range questions {
-		fingerprints[i] = exampleFingerprint(q)
+
+// Similarity selects context for the reviewer. Even a one-word change can
+// describe a different event, so no score by itself rejects a question.
+func comparisonExamples(sentence string, examples []string) []string {
+	const limit = 4
+	if len(examples) <= limit {
+		return examples
 	}
-	for i, a := range fingerprints {
-		for j := 0; j < i; j++ {
-			if similarExamples(a, fingerprints[j]) {
-				return fmt.Errorf("questions %d and %d reuse the same sentence template; rewrite with a different action, situation and construction, not different names or numbers", j+1, i+1)
-			}
+	words := strings.Fields(lexicalText(sentence))
+	scores := make(map[string]float64, len(examples))
+	for _, example := range examples {
+		scores[example] = sequenceSimilarity(words, strings.Fields(lexicalText(example)))
+	}
+	slices.SortStableFunc(examples, func(a, b string) int {
+		return cmp.Compare(scores[b], scores[a])
+	})
+	return examples[:limit]
+}
+
+type questionSet struct {
+	mu       sync.Mutex
+	examples []string
+	seen     map[string]bool
+	pending  map[*Exercise]string
+}
+
+func newQuestionSet(previous []Exercise) *questionSet {
+	set := &questionSet{seen: map[string]bool{}, pending: map[*Exercise]string{}}
+	for _, q := range previous {
+		set.add(q)
+	}
+	return set
+}
+
+func (set *questionSet) add(q Exercise) {
+	example := completedExample(q)
+	set.examples = append(set.examples, example)
+	set.seen[wordNorm(example)] = true
+	if strings.Contains(q.Sentence, "___") {
+		set.seen[wordNorm(q.Sentence)] = true
+	}
+}
+
+func (set *questionSet) duplicate(q Exercise) bool {
+	return set.seen[wordNorm(completedExample(q))] ||
+		strings.Contains(q.Sentence, "___") && set.seen[wordNorm(q.Sentence)]
+}
+
+func (set *questionSet) examplesToAvoid() []string {
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	return append([]string{}, set.examples...)
+}
+
+// Concurrent reviewers can compare against earlier drafts in the same window.
+// Keep them out of the approved examples sent to the writer. Never hold the
+// lock during ranking or a model call.
+func (set *questionSet) beginReview(q *Exercise) ([]string, bool) {
+	set.mu.Lock()
+	if set.duplicate(*q) {
+		set.mu.Unlock()
+		return nil, false
+	}
+	sentence := completedExample(*q)
+	key := wordNorm(sentence)
+	examples := append([]string{}, set.examples...)
+	for _, other := range set.pending {
+		if wordNorm(other) != key {
+			examples = append(examples, other)
 		}
 	}
-	return nil
+	set.pending[q] = sentence
+	set.mu.Unlock()
+	return comparisonExamples(sentence, examples), true
+}
+
+// Two identical drafts can finish review together. Only the first successful
+// commit wins. Failed reviews and cancellations leave no reservations.
+func (set *questionSet) finishReview(q *Exercise, approved bool) bool {
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	delete(set.pending, q)
+	if !approved || set.duplicate(*q) {
+		return false
+	}
+	set.add(*q)
+	return true
 }

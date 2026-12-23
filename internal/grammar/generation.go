@@ -2,8 +2,8 @@ package grammar
 
 import (
 	"context"
+	"math/rand/v2"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -11,12 +11,14 @@ import (
 )
 
 type Generator struct {
-	requests   chan struct{}
-	Content    *Content
-	Vocabulary vocabularyCatalog
-	Config     Config
-	Client     *http.Client
-	Bank       *questionBank
+	WordSources []wordSource
+	glossary    sentenceGlossary
+	requests    chan struct{}
+	Content     *Content
+	Vocabulary  vocabularyCatalog
+	Config      Config
+	Client      *http.Client
+	Bank        *questionBank
 }
 
 func generationFailure(status int, message string) error {
@@ -29,6 +31,20 @@ type generatedBatch struct {
 	questions  []Exercise
 	remaining  []int
 	vocabulary []VocabularyUnit
+}
+
+// Shuffle each new exercise once, after validation and before persistence.
+// Only sentence-selection questions have annotations attached to options.
+func (q *Exercise) shuffleOptions() {
+	correct := q.Options[q.Answer]
+	rand.Shuffle(len(q.Options), func(i, j int) {
+		q.Options[i], q.Options[j] = q.Options[j], q.Options[i]
+		if q.Structure != nil && len(q.Structure.Options) == len(q.Options) {
+			parts := q.Structure.Options
+			parts[i], parts[j] = parts[j], parts[i]
+		}
+	})
+	q.Answer = slices.Index(q.Options, correct)
 }
 
 func (g *Generator) Generate(ctx context.Context, input TrainingInput) ([]Exercise, error) {
@@ -236,5 +252,3 @@ func selectedSections(input TrainingInput, rule Rule) []generationSection {
 	}
 	return result
 }
-
-var selectionInstruction = regexp.MustCompile(`(?i)choose|which|correct`)

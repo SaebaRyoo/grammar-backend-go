@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -18,6 +19,7 @@ const (
 
 // Only persist validated business inputs, never HTTP requests or credentials.
 type aiInput struct {
+	Textbook       *textbookInput   `json:"textbook,omitempty"`
 	QuoteID        string           `json:"quoteId,omitempty"`
 	Plan           *GenerationPlan  `json:"plan,omitempty"`
 	SessionID      string           `json:"sessionId,omitempty"`
@@ -32,7 +34,8 @@ type aiJob struct {
 	ID, Owner, Kind, Resource, Lease string
 	Input                            aiInput
 	// Set only once this worker begins generating a billable refill.
-	refillRunID string
+	refillRunID    string
+	textbookResult *textbookFeedback
 }
 
 func (job aiJob) fingerprint() string {
@@ -117,6 +120,22 @@ func (s *Server) enqueueAI(ctx context.Context, job aiJob) (id string, duplicate
 		if recent >= 30 {
 			return "", false, trainingLimit()
 		}
+	case "textbook":
+		var recent int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM ai_jobs WHERE owner_key=$1 AND kind='textbook' AND created_at>now()-interval '1 hour'", job.Owner).Scan(&recent); err != nil {
+			return "", false, err
+		}
+		if recent >= 60 {
+			return "", false, generationFailure(429, "批改请求过于频繁，请稍后重试。 / Too many textbook checks. Try again later.")
+		}
+	case "vocabulary":
+		var recent int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM ai_jobs WHERE owner_key=$1 AND kind='vocabulary' AND created_at>now()-interval '1 hour'", job.Owner).Scan(&recent); err != nil {
+			return "", false, err
+		}
+		if recent >= 30 {
+			return "", false, generationFailure(429, "每小时最多准备 30 轮词汇题，请稍后重试。 / Vocabulary batch limit reached. Try again later.")
+		}
 	case "feedback", "refill":
 		var owned bool
 		if job.Kind == "feedback" {
@@ -194,7 +213,9 @@ func (s *Server) submitAI(w http.ResponseWriter, r *http.Request, identity Ident
 	}
 	// Preserve the existing synchronous contract for installed clients.
 	if duplicate {
-		if job.Kind == "refill" {
+		if job.Kind == "vocabulary" || job.Kind == "textbook" {
+			writeAIPending(w, id, "queued")
+		} else if job.Kind == "refill" {
 			session, e := s.Store.GetSession(r.Context(), job.Input.SessionID, identity.Owner)
 			if e != nil {
 				WriteError(w, e)
@@ -205,7 +226,7 @@ func (s *Server) submitAI(w http.ResponseWriter, r *http.Request, identity Ident
 				return
 			}
 			w.Header().Set("Retry-After", "2")
-			WriteJSON(w, 202, PublicSession(session))
+			WriteJSON(w, 202, s.Generator.glossary.publicSession(session))
 		} else if job.Kind == "training" {
 			WriteError(w, &APIError{Status: 409, Code: "GENERATION_IN_PROGRESS", Message: "这次训练正在生成，请稍候重试同一请求。"})
 		} else {
@@ -249,9 +270,10 @@ func (s *Server) getAIJob(w http.ResponseWriter, r *http.Request) {
 // Reading the resource again enforces retention and returns the latest answers.
 func (s *Server) writeAIResult(w http.ResponseWriter, ctx context.Context, id, owner string, wait bool) bool {
 	var kind, state, resource, code, message string
+	var feedback []byte
 	var status int
 	err := s.Store.DB.QueryRowContext(ctx, `SELECT kind,state,COALESCE(result_id::text,''),COALESCE(status,0),
- COALESCE(error_code,''),COALESCE(error_message,'') FROM ai_jobs WHERE id=$1 AND owner_key=$2`, id, owner).Scan(&kind, &state, &resource, &status, &code, &message)
+ COALESCE(error_code,''),COALESCE(error_message,''),textbook_result FROM ai_jobs WHERE id=$1 AND owner_key=$2`, id, owner).Scan(&kind, &state, &resource, &status, &code, &message, &feedback)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = aiMissing()
 	}
@@ -268,7 +290,11 @@ func (s *Server) writeAIResult(w http.ResponseWriter, ctx context.Context, id, o
 	case "failed":
 		WriteError(w, &APIError{Status: status, Code: code, Message: message})
 	case "done":
-		if kind == "expression" || kind == "feedback" {
+		if kind == "textbook" {
+			WriteJSON(w, status, json.RawMessage(feedback))
+		} else if kind == "vocabulary" {
+			s.writeWordPractice(w, ctx, resource, owner, status)
+		} else if kind == "expression" || kind == "feedback" {
 			practice, e := s.Store.GetExpression(ctx, resource, owner)
 			if e != nil {
 				writeExpressionError(w, e)
@@ -284,7 +310,7 @@ func (s *Server) writeAIResult(w http.ResponseWriter, ctx context.Context, id, o
 			} else if session == nil {
 				WriteError(w, aiMissing())
 			} else {
-				WriteJSON(w, status, PublicSession(session))
+				WriteJSON(w, status, s.Generator.glossary.publicSession(session))
 			}
 		}
 	}

@@ -14,6 +14,7 @@ type Store struct {
 	RetentionDays int
 }
 type CleanupResult struct {
+	Vocabulary  int  `json:"vocabulary"`
 	Expressions int  `json:"expressions"`
 	DryRun      bool `json:"dryRun"`
 	Sessions    int  `json:"sessions"`
@@ -57,13 +58,15 @@ type Exercise struct {
 	Structure   *SentenceStructure `json:"structure,omitempty"`
 }
 type Attempt struct {
-	QuestionID  string    `json:"questionId"`
-	RuleID      int       `json:"ruleId,omitempty"`
-	Choice      int       `json:"choice"`
-	Correct     bool      `json:"correct"`
-	Answer      int       `json:"answer"`
-	Explanation string    `json:"explanation"`
-	AnsweredAt  time.Time `json:"answeredAt"`
+	QuestionID  string      `json:"questionId"`
+	RuleID      int         `json:"ruleId,omitempty"`
+	Choice      int         `json:"choice"`
+	Correct     bool        `json:"correct"`
+	Answer      int         `json:"answer"`
+	Explanation string      `json:"explanation"`
+	AnsweredAt  time.Time   `json:"answeredAt"`
+	Glosses     []wordGloss `json:"glosses,omitempty"`
+	completed   string
 }
 type GenerationPlan struct {
 	Input      TrainingInput    `json:"input"`
@@ -174,17 +177,24 @@ func SceneList(scene string, scenes []string) []string {
 
 // Never expose the answer key of unanswered questions to any client.
 func PublicSession(s *Session) map[string]any {
+	return sentenceGlossary(nil).publicSession(s)
+}
+
+func (d sentenceGlossary) publicSession(s *Session) map[string]any {
 	qs := make([]map[string]any, 0, len(s.Questions))
 	for _, q := range s.Questions {
 		item := map[string]any{"id": q.ID, "ruleId": q.RuleID, "sectionId": q.SectionID, "sentence": q.Sentence, "options": q.Options}
 		if q.Structure != nil {
 			item["structure"] = q.Structure
 		}
+		if glosses := d.question(q.Sentence, q.Options); glosses != nil {
+			item["glosses"] = glosses
+		}
 		qs = append(qs, item)
 	}
-	attempts := s.Attempts
-	if attempts == nil {
-		attempts = []Attempt{}
+	attempts := make([]Attempt, 0, len(s.Attempts))
+	for _, attempt := range s.Attempts {
+		attempts = append(attempts, d.graded(attempt))
 	}
 	return map[string]any{"id": s.ID, "ruleIds": s.RuleIDs, "sectionIds": s.SectionIDs, "scene": s.Scene, "scenes": SceneList(s.Scene, s.Scenes), "customScene": s.CustomScene, "provider": s.Provider, "questions": qs, "attempts": attempts, "createdAt": s.CreatedAt, "completedAt": s.CompletedAt, "expiresAt": s.ExpiresAt, "questionCount": s.QuestionCount, "purgedAt": s.PurgedAt, "generatedCount": len(s.Questions), "generationStatus": s.GenerationStatus, "generationError": s.GenerationError, "billing": s.Billing}
 }

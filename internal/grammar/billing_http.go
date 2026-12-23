@@ -213,7 +213,7 @@ func (s *Server) cancelTrialGeneration(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, 200, PublicSession(session))
+	WriteJSON(w, 200, s.Generator.glossary.publicSession(session))
 }
 
 func (s *Server) billingAccount(w http.ResponseWriter, r *http.Request) {
