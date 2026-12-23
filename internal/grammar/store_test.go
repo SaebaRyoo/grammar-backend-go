@@ -62,8 +62,12 @@ func TestStoreIntegration(t *testing.T) {
 		t.Fatal("retention metadata missing")
 	}
 	loaded, err := store.GetSession(ctx, session.ID, owner)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || loaded == nil {
+		t.Fatal("could not load saved session", err)
+	}
+	// pgx writes timestamptz values at microsecond precision.
+	if want := session.ExpiresAt.Truncate(time.Microsecond); !loaded.ExpiresAt.Equal(want) {
+		t.Fatalf("stored expiry = %v, want %v", loaded.ExpiresAt, want)
 	}
 	if len(loaded.Questions) != 3 || loaded.Questions[0].Options[0] != "checks" {
 		t.Fatal("questions round trip failed")
@@ -103,8 +107,14 @@ func TestStoreIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	reread, err := store.GetSession(ctx, session.ID, owner)
-	if err != nil || !reread.ExpiresAt.Equal(session.ExpiresAt) || len(reread.Attempts) != 2 {
-		t.Fatal("migration changed existing session", reread, err)
+	if err != nil || reread == nil {
+		t.Fatal("could not reload session after migration", err)
+	}
+	if !reread.ExpiresAt.Equal(loaded.ExpiresAt) {
+		t.Fatalf("migration changed expiry from %v to %v", loaded.ExpiresAt, reread.ExpiresAt)
+	}
+	if len(reread.Attempts) != 2 {
+		t.Fatalf("attempts after migration = %d, want 2", len(reread.Attempts))
 	}
 	before, err := store.Accuracy(ctx, owner, "Asia/Shanghai")
 	if err != nil {
