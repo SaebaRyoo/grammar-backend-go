@@ -1,7 +1,7 @@
 name: grammar-backend-production
 x-backend: &backend
   image: grammar-backend:production
-  build: .
+  pull_policy: never
   env_file:
     - .env
   environment:

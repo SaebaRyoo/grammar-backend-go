@@ -18,6 +18,8 @@ jobs:
     name: Test and build backend image
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      image_arch: ${{ steps.package.outputs.arch }}
     services:
       postgres:
         image: postgres:16
@@ -49,7 +51,31 @@ jobs:
       - name: Run unit and PostgreSQL integration tests
         run: go test -race -count=1 -timeout 180s ./...
       - name: Build Go API image
-        run: docker build --tag grammar-backend:ci .
+        env:
+          IMAGE_ARCH: ${{ vars.SERVER_ARCH || 'amd64' }}
+        run: |
+          docker build --platform "linux/$IMAGE_ARCH" --tag grammar-backend:production \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Package image and production Compose file
+        id: package
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          arch=$(docker image inspect --format '{{.Architecture}}' grammar-backend:production)
+          echo "arch=$arch" >> "$GITHUB_OUTPUT"
+          mkdir release
+          cp compose.production.yaml release/
+          docker image save grammar-backend:production | gzip -1 > release/grammar-backend.tar.gz
+      - name: Upload backend release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
 
   deploy:
     name: Deploy backend to production
@@ -61,10 +87,11 @@ jobs:
     env:
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/deploy/apps/grammar-backend' }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
+      - name: Download backend release
+        uses: actions/download-artifact@v8
         with:
-          persist-credentials: false
+          name: backend-release
+          path: release/
       - name: Sync release and deploy
         uses: easingthemes/ssh-deploy@v5.1.0
         with:
@@ -72,23 +99,29 @@ jobs:
           REMOTE_USER: ${{ secrets.SERVER_USERNAME }}
           REMOTE_PORT: ${{ vars.SERVER_PORT || '22' }}
           SSH_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
-          SOURCE: "./"
+          SOURCE: "release/"
           TARGET: ${{ env.DEPLOY_PATH }}
-          ARGS: "-az --delete"
-          EXCLUDE: ".git/,.github/,.env,.env.*,bin/,*.log,.DS_Store"
+          ARGS: "-rt --checksum"
+          EXCLUDE: ".env,.env.*"
           SCRIPT_BEFORE_REQUIRED: "true"
           SCRIPT_BEFORE: |
             set -eu
-            mkdir -p '${{ env.DEPLOY_PATH }}'
+            cd '${{ env.DEPLOY_PATH }}'
+            test -f .env || { echo "Missing $PWD/.env" >&2; exit 1; }
+            arch=$(docker version --format '{{.Server.Arch}}')
+            if [ "$arch" != '${{ needs.check.outputs.image_arch }}' ]; then
+              echo "Image is ${{ needs.check.outputs.image_arch }}, Docker server is $arch. Set repository variable SERVER_ARCH=$arch and start a new workflow run." >&2
+              exit 1
+            fi
           SCRIPT_AFTER_REQUIRED: "true"
           SCRIPT_AFTER: |
             set -eu
             cd '${{ env.DEPLOY_PATH }}'
-            test -f .env
+            docker image load --input grammar-backend.tar.gz </dev/null
+            rm -f grammar-backend.tar.gz
             docker network inspect grammar-production >/dev/null 2>&1 ||
               docker network create grammar-production ||
               docker network inspect grammar-production >/dev/null
-            docker compose -f compose.production.yaml build api
             # ssh-deploy feeds this script to bash on stdin. Keep it out of the migration.
             docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null
-            docker compose -f compose.production.yaml up -d --no-build --wait --wait-timeout 120 api cleanup
+            docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 api cleanup

@@ -305,7 +305,7 @@ docker compose run --rm --no-deps api cleanup --dry-run
 
 ## GitHub Actions 自动部署
 
-`.github/workflows/deploy.yml` 在 PR 中运行隔离 PostgreSQL 集成测试和 Go Docker 构建，推送 `main` 后检查成功才使用 `easingthemes/ssh-deploy@v5.1.0` 同步源码，在服务器构建镜像、执行迁移并启动学习与管理 API、清理任务。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、三个 GitHub Secrets 和部署路径配置见[自动部署说明](docs/deployment.md)。
+`.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 并通过检查后，工作流通过 SSH 同步镜像压缩包和生产 Compose 文件。服务器导入镜像、执行迁移并启动 API 和清理任务，部署时无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、SSH 凭据、CPU 架构和部署路径配置见[自动部署说明](docs/deployment.md)。
 
 ## 验证
 
