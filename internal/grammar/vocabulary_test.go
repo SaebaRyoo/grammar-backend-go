@@ -128,20 +128,6 @@ func TestVocabularyValidationAndVariants(t *testing.T) {
 	}
 }
 
-func TestShortVocabularyContextCanReachReview(t *testing.T) {
-	q := wordQuestion{Target: wordTarget{Word: "cold", Mode: "context"}, wordDraft: wordDraft{
-		Sentence: "Ice is ___.", Answers: []string{"cold"}, Options: []string{"cold", "hot", "warm", "boiling"},
-		Explanation: "Low in temperature.", Zh: "温度低。",
-	}}
-	if err := q.validate(); err != nil {
-		t.Fatal("length alone must not determine whether the context is adequate", err)
-	}
-	q.Zh = "  "
-	if q.validate() == nil {
-		t.Fatal("missing explanation accepted")
-	}
-}
-
 func TestVocabularyHTTPPartialDeliveryAndReview(t *testing.T) {
 	store, _ := integrationStore(t)
 	guest, _ := newOpaqueToken()

@@ -3,10 +3,8 @@ package grammar
 import (
 	"context"
 	"encoding/json"
-	"maps"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,10 +12,7 @@ import (
 )
 
 func reviewFixture(index int, valid ...int) questionReview {
-	report := questionReview{Index: answerIndex(index), Checks: map[string]string{}, StructureAction: "keep"}
-	for key := range questionRubric {
-		report.Checks[key] = "pass"
-	}
+	report := questionReview{Index: answerIndex(index), ExplanationConsistent: boolPointer(true), LessonMatches: boolPointer(true)}
 	for option := 0; option < 4; option++ {
 		verdict := "invalid"
 		for _, accepted := range valid {
@@ -37,7 +32,7 @@ func TestContentReviewDetectsWrongAnswersAmbiguityAndFalseExplanation(t *testing
 		{Sentence: "The guests ___ at noon.", Options: []string{"arrived", "arriving", "arrival", "arrives"}, Answer: 0},
 	}
 	reports := []questionReview{reviewFixture(0, 0), reviewFixture(1, 1, 2), reviewFixture(2, 0)}
-	reports[0].Checks["explanation"] = "fail"
+	reports[0].ExplanationConsistent = boolPointer(false)
 	reports[0].Feedback = "The ordinal must precede the noun. The explanation invents an article before the blank."
 	for i, q := range questions {
 		reason, err := reports[i].validate(q, i)
@@ -67,10 +62,8 @@ func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
 	for _, change := range []func(*questionReview){
 		func(r *questionReview) { r.Index = nil },
 		func(r *questionReview) { r.Index = answerIndex(9) },
-		func(r *questionReview) { delete(r.Checks, "explanation") },
-		func(r *questionReview) { delete(r.Checks, "lesson") },
-		func(r *questionReview) { r.Checks["format"] = "probably" },
-		func(r *questionReview) { r.Checks["extra"] = "pass" },
+		func(r *questionReview) { r.ExplanationConsistent = nil },
+		func(r *questionReview) { r.LessonMatches = nil },
 		func(r *questionReview) { r.Options = r.Options[:3] },
 		func(r *questionReview) { r.Options[3].Index = answerIndex(0) },
 		func(r *questionReview) { r.Options[0].Verdict = "probably" },
@@ -87,138 +80,6 @@ func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
 	reason, err := report.validate(q, 0)
 	if err != nil || reason == "" {
 		t.Fatal("uncertain alternative was accepted", reason, err)
-	}
-}
-
-func TestReviewRequiresAnExplicitPassForEveryCriterion(t *testing.T) {
-	for _, key := range []string{"format", "lesson", "scene", "context", "explanation", "diversity"} {
-		if questionRubric[key] == "" {
-			t.Errorf("missing criterion %s", key)
-		}
-	}
-	for key := range questionRubric {
-		for _, status := range []string{"fail", "uncertain"} {
-			report := reviewFixture(0, 0)
-			report.Checks[key] = status
-			reason, err := report.validate(Exercise{Answer: 0}, 0)
-			if err != nil || !strings.Contains(reason, key+"="+status) {
-				t.Fatalf("missing rewrite feedback for %s=%s: %s %v", key, status, reason, err)
-			}
-		}
-		report := reviewFixture(0, 0)
-		delete(report.Checks, key)
-		if _, err := report.validate(Exercise{Answer: 0}, 0); err == nil || !strings.Contains(err.Error(), key) {
-			t.Fatalf("missing review check %s did not trigger a response correction: %v", key, err)
-		}
-	}
-}
-
-func TestSentenceChoiceUsesRubricAndRetriesOnlyIncompleteReview(t *testing.T) {
-	var drafts, reviews atomic.Int32
-	job := questionJob{
-		lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}},
-		scene:  plannedScenario{QuestionIndex: 4, Scene: "custom"}, label: "Daily routines at work",
-	}
-	choice := sentenceSelectionFixture()
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Messages []struct{ Content string } }
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		var data struct {
-			Rubric                       map[string]string
-			Scenario, ResponseCorrection string
-			Questions                    []reviewQuestion
-			RejectedQuestions            []rejectedQuestion
-		}
-		if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil ||
-			!maps.Equal(data.Rubric, questionRubric) || data.Scenario != "custom: "+job.label {
-			t.Error("writer and reviewer must receive the same scenario and rubric", err)
-		}
-		if body.Messages[0].Content != questionReviewPrompt {
-			q := generationFixtureQuestions(0, 1)[0]
-			q.Options, q.Structure = choice.Options, choice.Structure
-			q.Sentence = "I know which sentence is correct."
-			if drafts.Add(1) > 1 {
-				if len(data.RejectedQuestions) != 1 || !strings.Contains(data.RejectedQuestions[0].Feedback, "format=fail") {
-					t.Errorf("missing format feedback: %+v", data.RejectedQuestions)
-				}
-				q.Sentence = "Pick the best sentence."
-			}
-			writeAI(t, w, []wireQuestion{q})
-			return
-		}
-		q := data.Questions[0]
-		if q.Structure == nil || len(q.Structure.Options) != 4 {
-			t.Error("reviewer did not receive the original choice annotations")
-		}
-		report := reviewFixture(q.Index, 0)
-		switch reviews.Add(1) {
-		case 1:
-			delete(report.Checks, "format")
-		case 2:
-			if !strings.Contains(data.ResponseCorrection, "format") || q.Question != "I know which sentence is correct." {
-				t.Error("the incomplete review should be retried on the same draft")
-			}
-			report.Checks["format"] = "fail"
-			report.Feedback = "Ask the learner to select a sentence."
-		case 3:
-			if data.ResponseCorrection != "" || q.Question != "Pick the best sentence." {
-				t.Error("wrong rewrite or stale response correction")
-			}
-		}
-		writeReviewAI(t, w, []questionReview{report})
-	}))
-	defer model.Close()
-	g := Generator{Client: model.Client()}
-	set := newQuestionSet(nil)
-	q, err := g.generateQuestion(context.Background(), modelEndpoint{base: model.URL}, job, set)
-	if err != nil || drafts.Load() != 2 || reviews.Load() != 3 || q.Sentence != "Pick the best sentence." ||
-		completedExample(q) != "They work." || validateSentenceStructure(q) != nil ||
-		!slices.Equal(set.examplesToAvoid(), []string{"They work."}) || len(set.pending) != 0 {
-		t.Fatalf("wrong acceptance or retry: %+v %v drafts=%d reviews=%d", q, err, drafts.Load(), reviews.Load())
-	}
-}
-
-func TestExerciseDiversityRejectsNameSwapsThroughReview(t *testing.T) {
-	previous := []Exercise{{Sentence: "The player named Alex ___ every evening.", Options: []string{"plays"}}}
-	for _, example := range generationExamples() {
-		previous = append(previous, Exercise{Sentence: "Pick a sentence.", Options: []string{example}})
-	}
-	set := newQuestionSet(previous)
-	var drafts, reviews atomic.Int32
-	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Messages []struct{ Content string } }
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		if body.Messages[0].Content == questionReviewPrompt {
-			var data struct{ ComparisonExamples []string }
-			_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
-			if !slices.Contains(data.ComparisonExamples, completedExample(previous[0])) || len(data.ComparisonExamples) >= len(previous) {
-				t.Errorf("expected the closest earlier example in a limited comparison: %v", data.ComparisonExamples)
-			}
-			report := reviewFixture(0, 0)
-			if reviews.Add(1) == 1 {
-				report.Checks["diversity"] = "fail"
-				report.Feedback = "Only the player's name changed."
-			}
-			writeReviewAI(t, w, []questionReview{report})
-			return
-		}
-		q := generationFixtureQuestions(0, 1)[0]
-		q.Sentence, q.Options[0] = "The player named Jamie ___ every evening.", "plays"
-		if drafts.Add(1) > 1 {
-			d := parseDraft(t, body.Messages[1].Content)
-			if len(d.RejectedQuestions) != 1 || !strings.Contains(d.RejectedQuestions[0].Feedback, "diversity=fail") {
-				t.Error("similarity alone rejected the question before review")
-			}
-			q.Sentence, q.Options[0] = "The player named Jamie ___ every morning.", "coaches"
-		}
-		writeAI(t, w, []wireQuestion{q})
-	}))
-	defer model.Close()
-	job := questionJob{lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}}}
-	g := Generator{Client: model.Client()}
-	q, err := g.generateQuestion(context.Background(), modelEndpoint{base: model.URL}, job, set)
-	if err != nil || drafts.Load() != 2 || reviews.Load() != 2 || completedExample(q) != "The player named Jamie coaches every morning." {
-		t.Fatalf("wrong decision for a similar sentence: %v %v", q, err)
 	}
 }
 
@@ -336,7 +197,7 @@ func TestReviewAndRepairPreserveQuestionIndicesAndAssignments(t *testing.T) {
 	} {
 		q := generationFixtureQuestions(0, 1)[0]
 		change(&q)
-		if _, err := job.validate(q, nil); err == nil {
+		if _, err := job.validate(q); err == nil {
 			t.Fatal("repair changed an accepted slot or assignment", q)
 		}
 	}

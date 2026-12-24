@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -252,3 +253,5 @@ func selectedSections(input TrainingInput, rule Rule) []generationSection {
 	}
 	return result
 }
+
+var selectionInstruction = regexp.MustCompile(`(?i)choose|which|correct`)

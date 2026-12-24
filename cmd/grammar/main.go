@@ -44,7 +44,7 @@ func newRoot() *cobra.Command {
 			zerolog.SetGlobalLevel(level)
 			log.Logger = zerolog.New(os.Stdout).With().Timestamp().Logger()
 			// GORM owns the PostgreSQL connection pool. Complex retention/locking SQL stays explicit.
-			orm, err := gorm.Open(postgres.Open(c.DatabaseURL), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent), DisableAutomaticPing: true})
+			orm, err := gorm.Open(postgres.Open(c.DatabaseDSN), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent), DisableAutomaticPing: true})
 			if err != nil {
 				return err
 			}

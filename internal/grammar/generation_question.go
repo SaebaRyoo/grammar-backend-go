@@ -6,15 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/rs/zerolog/log"
 )
 
-const (
-	maxQuestionAttempts = 4
-	questionOptionCount = 4 // The training API and the stored answer index use four choices.
-)
+const maxQuestionAttempts = 4
 
 // Offline generators without a Server retain a shared limit. The API sets
 // its own gate and reserves capacity across replicas before dispatch.
@@ -27,7 +25,7 @@ type questionJob struct {
 	optionalVocabulary bool
 }
 
-var errMissingVocabulary = errors.New("use one assigned vocabulary item or a recognized inflection in the correct completed sentence")
+var errMissingVocabulary = errors.New("use at least one assigned vocabulary item verbatim in the correct completed sentence")
 
 func (job questionJob) requiresVocabulary() bool {
 	return !job.optionalVocabulary && job.scene.Scene != "custom" && len(job.scene.Vocabulary) > 0
@@ -59,38 +57,79 @@ type questionResult struct {
 	err      error
 }
 
-// Check the wire contract and the frozen assignment. Language quality is
-// evaluated in context by the independent reviewer, even for very short stems.
-func (job questionJob) validate(raw wireQuestion, glossary sentenceGlossary) (Exercise, error) {
+// A short critical section protects the session's diversity check. Do not
+// hold it during network I/O. A candidate joins this set only after review.
+type questionSet struct {
+	mu           sync.Mutex
+	examples     []string
+	fingerprints []string
+	stems        map[string]bool
+}
+
+func newQuestionSet(previous []Exercise) *questionSet {
+	set := &questionSet{stems: map[string]bool{}}
+	for _, q := range previous {
+		set.add(q)
+	}
+	return set
+}
+
+func (set *questionSet) add(q Exercise) {
+	set.examples = append(set.examples, completedExample(q))
+	set.fingerprints = append(set.fingerprints, exampleFingerprint(q))
+	if strings.Contains(q.Sentence, "___") {
+		set.stems[strings.ToLower(strings.TrimSpace(q.Sentence))] = true
+	}
+}
+
+func (set *questionSet) examplesToAvoid() []string {
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	return append([]string{}, set.examples...)
+}
+
+func (set *questionSet) distinct(q Exercise, commit bool) bool {
+	fingerprint := exampleFingerprint(q)
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	if set.stems[strings.ToLower(strings.TrimSpace(q.Sentence))] {
+		return false
+	}
+	for _, other := range set.fingerprints {
+		if similarExamples(fingerprint, other) {
+			return false
+		}
+	}
+	if commit {
+		set.add(q)
+	}
+	return true
+}
+
+func (job questionJob) validate(raw wireQuestion) (Exercise, error) {
 	if raw.QuestionIndex != nil && *raw.QuestionIndex != job.scene.QuestionIndex {
 		return Exercise{}, fmt.Errorf("preserve the assigned questionIndex %d", job.scene.QuestionIndex)
 	}
 	if raw.RuleID != job.lesson.RuleID || raw.SectionID != job.lesson.Sections[0].SectionID {
 		return Exercise{}, fmt.Errorf("preserve the supplied ruleId and sectionId")
 	}
-	if len(raw.Options) != questionOptionCount || raw.Answer == nil || *raw.Answer < 0 || *raw.Answer >= len(raw.Options) {
-		return Exercise{}, fmt.Errorf("supply four options and a valid zero-based answer index")
-	}
-	if strings.TrimSpace(raw.Sentence) == "" || utf8.RuneCountInString(raw.Sentence) > 500 {
-		return Exercise{}, fmt.Errorf("supply a nonempty question of at most 500 characters")
-	}
-	if strings.TrimSpace(raw.Explanation) == "" || utf8.RuneCountInString(raw.Explanation) > 1800 {
-		return Exercise{}, fmt.Errorf("supply a nonempty explanation of at most 1800 characters")
-	}
-	if strings.Contains(raw.Sentence, "_") && !singleGap(raw.Sentence) {
-		return Exercise{}, fmt.Errorf("use exactly one ___ gap or no gap for a sentence-selection instruction")
+	if utf8.RuneCountInString(raw.Sentence) < 12 || utf8.RuneCountInString(raw.Sentence) > 500 || len(raw.Options) != 4 || raw.Answer == nil || *raw.Answer < 0 || *raw.Answer > 3 || utf8.RuneCountInString(raw.Explanation) < 10 || utf8.RuneCountInString(raw.Explanation) > 1800 {
+		return Exercise{}, fmt.Errorf("follow the required question schema, four options and a valid answer index")
 	}
 	options := map[string]bool{}
 	for _, o := range raw.Options {
-		norm := wordNorm(o)
-		if norm == "" || utf8.RuneCountInString(o) > 160 || options[norm] || strings.Contains(o, "___") {
-			return Exercise{}, fmt.Errorf("options must be distinct, nonempty, without gaps and at most 160 characters")
+		norm := strings.ToLower(strings.TrimSpace(o))
+		if norm == "" || utf8.RuneCountInString(o) > 160 || options[norm] {
+			return Exercise{}, fmt.Errorf("options must be distinct, nonempty and at most 160 characters")
 		}
 		options[norm] = true
 	}
+	if n := strings.Count(raw.Sentence, "___"); n > 1 || n == 0 && !selectionInstruction.MatchString(raw.Sentence) {
+		return Exercise{}, fmt.Errorf("use exactly one ___ blank or an explicit sentence-selection instruction")
+	}
 	q := Exercise{RuleID: raw.RuleID, SectionID: raw.SectionID, Sentence: raw.Sentence, Options: raw.Options, Answer: *raw.Answer, Explanation: raw.Explanation, Structure: raw.Structure}
-	if job.requiresVocabulary() && !glossary.usesAssignedWord(completedExample(q), job.scene.Vocabulary) {
-		return Exercise{}, fmt.Errorf("%w: %s. If needed, use the given form in the visible context", errMissingVocabulary, strings.Join(job.scene.Vocabulary, ", "))
+	if job.requiresVocabulary() && !usesVocabulary(completedExample(q), job.scene.Vocabulary) {
+		return Exercise{}, fmt.Errorf("%w: %s. Put it in the visible context if the blank tests an inflected form", errMissingVocabulary, strings.Join(job.scene.Vocabulary, ", "))
 	}
 	return q, nil
 }
@@ -107,7 +146,6 @@ func (g *Generator) generateQuestion(ctx context.Context, endpoint modelEndpoint
 			return Exercise{}, err
 		}
 		data := map[string]any{
-			"rubric":                  questionRubric,
 			"scenario":                job.scene.Scene + ": " + job.label,
 			"scenarioPlan":            []plannedScenario{job.scene},
 			"lessons":                 []generationRule{job.lesson},
@@ -152,24 +190,24 @@ func (g *Generator) generateQuestion(ctx context.Context, endpoint modelEndpoint
 		if err := json.Unmarshal(draft.Structure, &raw.Structure); err != nil {
 			raw.Structure = nil
 		}
-		q, invalid := job.validate(raw, g.glossary)
+		q, invalid := job.validate(raw)
 		reminder = ""
 		stage := "validation"
 		var reviewID string
-		if invalid != nil {
+		switch {
+		case invalid != nil:
 			reminder = invalid.Error()
-		} else if examples, distinct := set.beginReview(&q); !distinct {
+		case !set.distinct(q, false):
 			reminder = duplicateFeedback
-		} else {
+		default:
 			stage = "review"
-			feedback, id, err := g.reviewQuestion(ctx, endpoint, job, &q, examples)
-			accepted := set.finishReview(&q, err == nil && feedback == "")
+			feedback, id, err := g.reviewQuestion(ctx, endpoint, job.lesson, &q, index)
 			if err != nil {
 				rejectModelAttempt(ctx, reply.usageID, "Content review could not be completed.")
 				return Exercise{}, err
 			}
 			reminder, reviewID = feedback, id
-			if reminder == "" && !accepted {
+			if reminder == "" && !set.distinct(q, true) {
 				stage = "diversity"
 				reminder = duplicateFeedback
 			}
@@ -185,7 +223,7 @@ func (g *Generator) generateQuestion(ctx context.Context, endpoint modelEndpoint
 			if attempt < maxQuestionAttempts && (invalid == nil || errors.Is(invalid, errMissingVocabulary)) {
 				rejections++
 				if job.retryVocabulary(g.Vocabulary, rejections) {
-					// A failed word check demands the old list. Keep
+					// A failed word check demands the old list verbatim. Keep
 					// review and diversity feedback, but drop that stale demand.
 					if invalid != nil {
 						rejected = nil

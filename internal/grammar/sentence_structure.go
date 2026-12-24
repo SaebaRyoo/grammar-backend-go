@@ -213,9 +213,12 @@ func alignSentenceParts(source string, parts []SentencePart, depth int) []Senten
 	return result
 }
 
-// Enforce the annotation format for new questions. Whether these labels
-// describe the actual grammar is a separate question for the reviewer.
-func checkClauseLayout(parts []SentencePart) error {
+// Stored flat annotations remain readable. New questions must expose the
+// predicate and other constituents inside each clause, including the matrix
+// clause when an embedded clause interrupts its subject and verb.
+func checkClauseDetails(parts []SentencePart) error {
+	main := false
+	var subjects, predicates, roles int
 	for i, p := range parts {
 		if strings.HasSuffix(p.Kind, "_clause") {
 			if len(p.Children) == 0 {
@@ -224,27 +227,12 @@ func checkClauseLayout(parts []SentencePart) error {
 			if p.Role == "other" && p.Kind != "main_clause" && p.Kind != "coordinate_clause" {
 				return fmt.Errorf("identify the role of clause %d in its parent", i+1)
 			}
-			if err := checkClauseLayout(p.Children); err != nil {
-				return fmt.Errorf("clause %d: %w", i+1, err)
-			}
-		} else if p.Role == "other" && strings.Contains(p.Text, "___") {
-			return fmt.Errorf("label the role of the unfilled gap")
-		}
-	}
-	return nil
-}
-
-// The fixed offline bank has no independent reviewer. Keep its stricter
-// template checks separate from the range of sentences a model can write.
-func checkBankConstituents(parts []SentencePart) error {
-	main := false
-	var subjects, predicates, roles int
-	for i, p := range parts {
-		if len(p.Children) != 0 {
-			if err := checkBankConstituents(p.Children); err != nil {
+			if err := checkClauseDetails(p.Children); err != nil {
 				return fmt.Errorf("clause %d: %w", i+1, err)
 			}
 			main = main || p.Kind == "main_clause"
+		} else if p.Role == "other" && strings.Contains(p.Text, "___") {
+			return fmt.Errorf("label the role of the unfilled gap")
 		}
 		if p.Role != "other" && strings.TrimSpace(p.Text) != "" {
 			roles++
@@ -282,22 +270,11 @@ func prepareQuestionStructure(q *Exercise) error {
 	if err := validateSentenceStructure(*q); err != nil {
 		return err
 	}
-	return checkStructureParts(s, checkClauseLayout)
-}
-
-func prepareBankStructure(q *Exercise) error {
-	if err := prepareQuestionStructure(q); err != nil {
-		return err
-	}
-	return checkStructureParts(q.Structure, checkBankConstituents)
-}
-
-func checkStructureParts(s *SentenceStructure, check func([]SentencePart) error) error {
 	if len(s.Sentence) > 0 {
-		return check(s.Sentence)
+		return checkClauseDetails(s.Sentence)
 	}
 	for i, parts := range s.Options {
-		if err := check(parts); err != nil {
+		if err := checkClauseDetails(parts); err != nil {
 			return fmt.Errorf("option %d: %w", i+1, err)
 		}
 	}

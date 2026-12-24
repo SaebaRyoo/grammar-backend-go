@@ -41,6 +41,7 @@ func TestNestedStructureAlignmentOnlyRepairsSeparatorsAndKnownLabels(t *testing.
 	}
 	for _, bad := range [][]SentencePart{
 		nil,
+		{{Text: clause.Text, Role: "predicate"}},
 		{{Text: "while the agent ", Role: "subject"}, {Text: "booked a flight.", Role: "predicate"}},
 		{{Text: "while the agent ", Role: "subject"}, {Text: "___ a flight.", Role: "answer_is_booked"}},
 		{{Text: "while the agent _", Role: "subject"}, {Text: "__ a flight.", Role: "predicate"}},
@@ -49,10 +50,6 @@ func TestNestedStructureAlignmentOnlyRepairsSeparatorsAndKnownLabels(t *testing.
 		if err := prepareQuestionStructure(&q); err == nil {
 			t.Fatalf("unsafe or undivided child accepted: %+v", bad)
 		}
-	}
-	q.Structure.Sentence[2].Children = []SentencePart{{Text: clause.Text, Role: "predicate"}}
-	if err := prepareBankStructure(&q); err == nil {
-		t.Fatal("undivided clause accepted in a bank template")
 	}
 }
 
@@ -76,51 +73,13 @@ func TestFlattenedClausesNeedASeparateAnalysis(t *testing.T) {
 		{Text: "If ", Role: "connector"}, {Text: "it ", Role: "subject"}, {Text: "rains, ", Role: "predicate"},
 		{Text: "we ", Role: "subject"}, {Text: "___ ", Role: "predicate"}, {Text: "inside.", Role: "adverbial"},
 	}}}
-	if err := prepareBankStructure(&q); err == nil {
+	if err := prepareQuestionStructure(&q); err == nil {
 		t.Fatal("two unrelated subjects and predicates passed without clause boundaries")
 	}
 	p := q.Structure.Sentence
 	q.Structure.Sentence = append([]SentencePart{{Text: "If it rains, ", Role: "adverbial", Kind: "adverbial_clause", Children: p[:3]}}, p[3:]...)
-	if err := prepareBankStructure(&q); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReviewCanCorrectAValidlyEncodedAnalysisWithoutRewritingText(t *testing.T) {
-	q := Exercise{Sentence: "The book that you recommended ___ useful.", Answer: 0,
-		Structure: &SentenceStructure{Sentence: []SentencePart{
-			{Text: "The book that you recommended ", Role: "subject"},
-			{Text: "___ useful.", Role: "predicate"},
-		}}}
 	if err := prepareQuestionStructure(&q); err != nil {
 		t.Fatal(err)
-	}
-	original := q.Structure
-	report := reviewFixture(0, 0)
-	apply := func() error {
-		raw, _ := json.Marshal(map[string]any{"reviews": []questionReview{report}})
-		feedback, err := applyQuestionReview(string(raw), &q, 0)
-		if feedback != "" {
-			t.Fatal(feedback)
-		}
-		return err
-	}
-	report.Structure = structureFixture()
-	if err := apply(); err != nil || q.Structure != original {
-		t.Fatal("unsolicited annotation replaced kept structure", err)
-	}
-	report.StructureAction = ""
-	if err := apply(); err == nil || q.Structure != original {
-		t.Fatal("accepted a review without a structure decision")
-	}
-	report.StructureAction = "replace"
-	report.Structure.Sentence[2].Text = "is "
-	if err := apply(); err == nil || q.Structure != original {
-		t.Fatal("failed repair changed the draft or exposed the key")
-	}
-	report.Structure = structureFixture()
-	if err := apply(); err != nil || !reflect.DeepEqual(q.Structure, structureFixture()) {
-		t.Fatal("reviewer could not correct a flattened relative clause", err)
 	}
 }
 
@@ -162,9 +121,6 @@ func TestMissingStructureRepairedInReviewOrOnlyAffectedSlotDeferred(t *testing.T
 			t.Errorf("wrong repair request for slot %d, round %d", i, round)
 		}
 		review := reviewFixture(i, 0)
-		if i < 2 {
-			review.StructureAction = "replace"
-		}
 		if i == 0 {
 			review.Structure = fixtureStructure(q.Question)
 		} else {

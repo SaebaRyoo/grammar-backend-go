@@ -41,7 +41,7 @@ func loadBank(raw []byte, catalog vocabularyCatalog) (*questionBank, error) {
 		}
 		for i, sentence := range rule.Sentences {
 			q := Exercise{Sentence: sentence, Options: append([]string{rule.Correct}, rule.Wrong...), Structure: &rule.Structures[i]}
-			if err := prepareBankStructure(&q); err != nil {
+			if err := prepareQuestionStructure(&q); err != nil {
 				return nil, fmt.Errorf("bank structure for rule %d, variant %d: %w", id, i+1, err)
 			}
 			complete := strings.Replace(sentence, "___", rule.Correct, 1)

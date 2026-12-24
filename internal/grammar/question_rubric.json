@@ -1,8 +1,0 @@
-{
-  "format": "The learner can tell exactly what to do. A gap has one target span. Without a gap the instruction clearly asks the learner to select a sentence, and the four choices are whole sentence alternatives. The instruction can use any natural wording. No answer is given away.",
-  "lesson": "The choice directly tests the assigned section at the stated level. It does not depend on unrelated vocabulary, specialist knowledge or guessing a fact.",
-  "scene": "The situation fits the assigned scenario, including the learner's description for a custom scene. Topic words are used naturally, not appended as hints.",
-  "context": "The intended reading and the connection between clauses follow from what the learner sees. For a zero conditional, the result is a normal consequence, general fact or clearly established routine.",
-  "explanation": "Both English and Chinese explanations agree with the uniquely valid option and the exact words and blank position. They explain the relevant contrast without relying on option positions, which will be shuffled.",
-  "diversity": "Compared with the supplied examples, the exercise tests a different event, intention or relationship. Swapping names, objects or numbers in the same situation is insufficient. Shared grammar or similar phrasing alone is fine. Pass if there are no examples."
-}

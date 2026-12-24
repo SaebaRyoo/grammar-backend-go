@@ -245,18 +245,3 @@ func usesVocabulary(text string, words []string) bool {
 	}
 	return false
 }
-
-// Accept only forms listed for the assigned headword. A lookup alias such as
-// "saw" must not expand to every form of a different entry such as "see".
-func (d sentenceGlossary) usesAssignedWord(text string, words []string) bool {
-	if usesVocabulary(text, words) {
-		return true
-	}
-	for _, word := range words {
-		key := strings.ToLower(word)
-		if entry := d[key]; entry != nil && entry.Word == key && usesVocabulary(text, entry.Forms) {
-			return true
-		}
-	}
-	return false
-}

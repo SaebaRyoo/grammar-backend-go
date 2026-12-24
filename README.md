@@ -12,21 +12,17 @@
 
 ## 本地运行
 
-需要 Go 1.26+、现有 PostgreSQL：
+本机直接运行 Go 1.26+，连接已安装的 PostgreSQL，无需 Docker。按 [.env.example](.env.example) 配置 `POSTGRES_HOST`、`POSTGRES_PORT`、`POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_DATABASE`，并确认目标库已创建。开发和生产共用同一段 Go 代码拼接连接串，密码填写原文。
 
 ```sh
-# 本次迁移已生成 .env；新环境首次配置时再复制示例。
 test -f .env || cp .env.example .env
-# 编辑 .env：DATABASE_URL、APP_URL、模型密钥等；本地 APP_URL=http://localhost:3001
-# 本地数据库请使用实际本机地址；host.docker.internal 是容器访问宿主机时使用。
+# 填写本机 PostgreSQL 的账号、密码和数据库名
 go mod download
 go run ./cmd/grammar --config .env migrate
 go run ./cmd/grammar --config .env serve
 ```
 
-默认监听 `:8080`。网页项目的 `.env.local` 设置 `GO_API_URL=http://127.0.0.1:8080`，网页仍使用相对路径 `/api/...`，由 Next.js 转发。生产部署 `APP_URL` 使用公开 HTTPS origin；额外浏览器来源写入 `CORS_ORIGINS`（逗号分隔），不使用通配符。
-
-本次迁移已将原网页项目的数据库/模型配置移入本项目 `.env`，网页侧只保留 `GO_API_URL`。配置路径显式指定，默认 `DATA_ROOT=.`，从后端项目目录执行。本机 8080 已被 Nginx 使用，因此本机 `.env` 设置为 `127.0.0.1:8081`，前端地址已同步；Docker 会覆盖为容器内 `:8080`。
+在后端项目目录执行上述命令，`DATA_ROOT=.`。本机示例使用 `127.0.0.1:5432` 连接 PostgreSQL，API 监听 `127.0.0.1:8081`，避开 Nginx 使用的 8080 端口。网页项目的 `.env.local` 设置 `GO_API_URL=http://127.0.0.1:8081`，由 Next.js 转发 `/api/...`。网页地址为 `http://localhost:3001`。
 
 ## AI 任务队列
 
@@ -89,7 +85,7 @@ go run ./cmd/grammar --config .env serve
 
 再按[网页项目说明](../grammar/README.md#本地启动)启动 Next.js，打开 `http://localhost:3001/admin` 并使用该账号登录。管理页面请求同源 `/api/v1/admin/...`，由 Next.js 通用 API gateway 转发到 Go。Go 的 `/admin` 不再提供页面。
 
-撤权使用 `admin-access revoke operator@example.com`，之后的管理请求会立即重新校验权限。Docker 部署可以运行 `docker compose exec api /app/grammar admin-access grant operator@example.com`。无限积分授权继续使用 `credits-access grant operator@example.com`，撤销使用 `credits-access revoke operator@example.com`。管理页面调整复用已有数据库、账号、授权和学习记录，无需搬迁或重置数据。
+撤权使用 `admin-access revoke operator@example.com`，之后的管理请求会立即重新校验权限。服务器部署目录中可以运行 `docker compose -f compose.production.yaml exec api /app/grammar admin-access grant operator@example.com`。无限积分授权继续使用 `credits-access grant operator@example.com`，撤销使用 `credits-access revoke operator@example.com`。管理页面调整复用已有数据库、账号、授权和学习记录，无需搬迁或重置数据。
 
 ### 运营功能与统计口径
 
@@ -184,7 +180,7 @@ Authorization: Bearer <token>
 `data/vocabulary-glossary.json` 为上述词条提供中文常用义和常见变形。部分释义及词形取自 [ECDICT](https://github.com/skywind3000/ECDICT)（`ecdict.csv` Git blob `0e527e22e0e0d22f012b0ed251a8dddd5891773b`，[MIT 许可](data/ECDICT-LICENSE.txt)），另补充和修订了短语、搭配与常用义。维护词库时同步更新此文件：`word` 填小写原词，`meaning` 填中文释义，`forms` 可选，列出小写变形。`TestGlossaryCoversGrammarCatalog` 检查词条覆盖。启动时只索引语法词库内的词条，按完整单词匹配，较长的短语优先。查词无需模型调用或数据库迁移。
 
 - 选择题先分配语法点与场景，再按课程等级选册。A1 和 A2 对应初级，A1 优先单个词。B1、B2、C1 依次对应中级、中高级和高级。这是按册估算的难度。
-- AI 生成时，每题从同一单元取 3 个候选词或短语，优先轮换单元、减少重复。内置场景默认要求正确完整句包含至少一个候选词或短语，接受 `data/vocabulary-glossary.json` 中为该词条列出的变形。例如 `check in` 可以匹配 `checked in`。匹配按完整单词进行，忽略大小写、连字符和标点。只出现在干扰项或解析中的词不计入。
+- AI 生成时，每题从同一单元取 3 个候选词或短语，优先轮换单元、减少重复。内置场景默认要求正确完整句包含至少一个指定词或短语，匹配时忽略大小写、连字符和标点。
 - 每题每轮沿用原语法小节、难度和场景。因选词、重复或内容审校累计被拒 2 次后，从同场景、同难度的词库另选最多 3 个词，找不到新词时沿用原词。累计被拒 3 次后，最后一次生成仅将候选词作为提示。网络和格式错误不计入这两个门槛。换词只影响当前题本轮的重写，保存在训练计划中的原选词保持不变。
 - 自定义描述按中英文关键词匹配主题，优先使用描述中明确提到的词。没有匹配主题时，检索该册全部单元，仍无匹配时仅提供可选的时间词。自定义场景以用户原文为准。
 - 本地题库用 `data/question-bank.json` 中的动作搭配与语法模板组题。启动时校验每个方括号中的词都来自对应场景和难度的词库，题目生成时随机轮换搭配。
@@ -223,14 +219,9 @@ python3 scripts/import_vocabulary.py /path/to/books --client ../grammar --client
 
 首次返回的题目不含答案或解析。提交 `{questionId,choice}` 后返回本题结果。语法正确率基于已提交答题记录计算。
 
-首批和后续补题每轮最多处理 5 题。每题独立生成并审校，两个步骤都计入 AI 任务队列的全局并发上限。
+首批和后续补题每轮最多处理 5 题。每题由独立的 goroutine 生成，拿到草稿就检查格式、语法点、选词与重复句式。通过后立即请求当前模型审校该题，其他题可以继续生成或审校。生成与审校都计入 AI 任务队列的全局并发上限。
 
-语法出题和审校共用 [审校标准](internal/grammar/question_rubric.json)，涵盖题型、考点、场景、上下文、解析和重复性。新增标准时，在 JSON 里加一个英文键和对应的判断说明。服务端会自动生成审校结果模板并核对所有键。文件随 Go 程序编译，修改后重新构建并重启后端即可。
-
-- 本地先核对训练计划、必填字段、长度上限、四个互异选项、答案索引、空白标记和指定词。没有空白的题干交给审校判断是否明确要求选择整句，允许 `Pick the best sentence.` 等多种表达。
-- 相同的填空题干或正确完整句会被直接拦截。其他句子按词序相似度选取最多 4 个例句供审校对照，包括同批正在审校的其他例句。相似度只用于排序。词汇练习也使用这套查重方式。
-- 审校时隐藏预设答案索引，提供场景、语法小节、解析、结构标注及四个选项各自组成的完整句子。服务端要求唯一有效选项与答案一致，其他选项均明确无效，且每项标准都返回 `pass`。出现 `fail` 或 `uncertain` 时，反馈包含对应的标准和审校意见。审校漏项或格式有误时，对同一份草稿再审校一次。
-- 审校同时判断句子成分和从句划分，明确保留现有标注或提供修正版。服务端检查标注能否还原原文、空白是否完整、标签和层级是否合法。修正标注不能改写题干和选项。正常流程仍为每题一次生成、一次审校，审校输入会多用一些 token。
+- 审校时隐藏预设答案，提供语法小节、解析和四个选项各自组成的完整句子。服务端核对唯一正确项、答案、解析和语法点。审校响应格式有误时，对同一份草稿再审校一次。
 - AI 题目通过审校后，服务端在保存前随机打乱四个选项，并同步更新正确答案索引和选项的句子结构标注。本地题库使用相同的逻辑。每题只打乱一次，正确答案可以留在原位或连续出现在同一位置。继续练习、补题或复盘时，已保存题目的选项顺序保持不变。
 - 单题未达标时只重写该题，每题每轮最多生成 4 次，含首次。换词或将词汇改为可选时，丢弃要求使用旧词的反馈。每份新草稿都要重新检查题型、语法小节、答案唯一性和解析一致性。并发通过审校的题目入选前会再次互相查重。
 - 每轮最长等待 2 分钟。该轮结束时按计划顺序一次返回通过的题目，保留已交付题目的顺序及答题记录。达到重试上限或审校不可用的题目会留在服务端计划中，下次补题时优先处理。只有本轮没有新题通过时才会因出题质量失败，未通过审校的草稿不会展示给学习者。
@@ -286,26 +277,20 @@ go run ./cmd/grammar --config .env worker
 
 `cleanup` 默认仅预览；`worker` 启动时清理一次，成功后24小时再执行，失败后5分钟重试。不要重复安装多套定时任务。日志为JSON，可通过 `LOG_LEVEL` 控制级别。
 
-## Docker
+## 服务器 Docker 部署
+
+在服务器部署目录单独维护 `.env`，参考 [.env.production.example](.env.production.example) 填写 `POSTGRES_*`、公开 HTTPS `APP_URL` 和模型密钥。容器内默认连接 `postgres:5432`。`POSTGRES_PORT` 始终是应用连接数据库的端口，Docker 额外使用 `POSTGRES_HOST_PORT` 控制宿主机回环端口，默认 `5433`。
+
+生产环境使用 `compose.production.yaml`。数据库目录为 `/usr/local/docker-volumes/postgre`，API 映射到宿主机 `127.0.0.1:8080`。以下命令在服务器部署目录执行。
 
 ```sh
-test -f .env || cp .env.example .env
-# 修改 .env 中的数据库地址和公开 APP_URL
-docker compose up -d --build
-```
-
-独立 Compose 提供 `migrate`、`api`、`cleanup`，默认 API 仅映射到宿主机 `127.0.0.1:8080`。生产环境由宿主机 Nginx 提供 HTTPS，整站代理到 Next.js，再由 Next.js 转发 `/api/*` 到 Go。数据库在 Docker 宿主机时可用 host.docker.internal（已配置 host-gateway），数据库须允许容器网络连接。Dockerfile 的构建与运行阶段只处理 Go 项目，镜像包含 Go 二进制及其数据资源；配置从服务器 `.env` 注入。
-
-也可在相邻网页项目中使用本地联合 Compose，一起编排 web/API/清理服务。网页项目自己的镜像提供学习端与管理 UI；本项目可以独立构建和部署。
-
-```sh
-docker compose logs -f api cleanup
-docker compose run --rm --no-deps api cleanup --dry-run
+docker compose -f compose.production.yaml logs -f api cleanup
+docker compose -f compose.production.yaml run --rm --no-deps api cleanup --dry-run
 ```
 
 ## GitHub Actions 自动部署
 
-`.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 并通过检查后，工作流通过 SSH 同步镜像压缩包和生产 Compose 文件。服务器导入镜像、执行迁移并启动 API 和清理任务，部署时无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、SSH 凭据、CPU 架构和部署路径配置见[自动部署说明](docs/deployment.md)。
+`.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 并通过检查后，工作流通过 SSH 同步包含后端和 PostgreSQL 的镜像压缩包及生产 Compose 文件。服务器导入镜像、等待数据库就绪、执行迁移并启动 API 和清理任务，部署时无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、SSH 凭据、CPU 架构和部署路径配置见[自动部署说明](docs/deployment.md)。
 
 ## 验证
 

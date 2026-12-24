@@ -1,13 +1,13 @@
 package grammar
 
-const requiredVocabularyPrompt = "Use at least one vocabulary item from the current scenarioPlan naturally in the correct completed sentence. Prefer the given form, but a standard inflection is fine. An item only in a distractor, instruction or explanation does not count."
+const requiredVocabularyPrompt = "Include at least one vocabulary item from the current scenarioPlan verbatim in the correct completed sentence. Use it in the visible context if the blank requires an inflected form. An item only in a distractor, instruction or explanation does not count."
 
 const optionalVocabularyPrompt = "Vocabulary items are optional suggestions. You can use different words or inflected forms. Prioritize a clear test of the assigned section in the assigned scene with exactly one correct answer."
 
 const generationPrompt = `You are an experienced English grammar teacher writing a focused, varied practice session for a learner. Produce exactly one original multiple-choice exercise in a questions array. Use the supplied questionIndex unchanged. Output JSON only.
 
 SCOPE AND TEACHING QUALITY
-- Meet each criterion in the supplied rubric. Do not repeat events or sentence frames in previousExamplesToAvoid.
+- Follow the one assigned rule and section. Do not repeat events or sentence frames in previousExamplesToAvoid.
 - Keep each bilingual explanation concise, ideally 40–80 words total.
 - Every exercise must use a provided ruleId and sectionId and test the actual teaching point in that section, at its CEFR level.
 - Follow the assigned scene in scenarioPlan. For custom scenes follow the learner's description. The blank or the difference between options must directly test the assigned section. Do not turn the exercise into a vocabulary quiz or display vocabulary hints.
@@ -21,6 +21,7 @@ SENTENCE COMPLEXITY
 - Match the structure to the learner's level. At A1–A2, link familiar ideas with words like "because" or "when". At B1–B2, use a relative, time or condition clause where it gives the learner context. At C1, use embedding or contrast when it helps express the idea.
 - Keep the grammar target clear. In the bilingual explanation, mention how the clauses relate when that helps explain the answer.
 - Make the connection between clauses clear. If the ideas only share a topic, supply the missing step or motive in the question or choose a more natural situation.
+- For zero conditionals, use a general fact, a normal consequence or a clearly framed routine. Do not present an optional personal choice as the usual result of a condition.
 
 MEANINGFUL VARIETY — REQUIRED
 - Your question must describe a genuinely different event, intention, relationship or problem. Change the main action and proposition, not just surface vocabulary.

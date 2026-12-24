@@ -58,3 +58,12 @@ func TestAdaptivePlanAndBatchCoverage(t *testing.T) {
 		t.Fatal("omitted rules accepted")
 	}
 }
+func TestExerciseDiversityRejectsNameSwaps(t *testing.T) {
+	duplicate := []Exercise{}
+	for _, name := range []string{"Alex", "Jamie", "Morgan"} {
+		duplicate = append(duplicate, Exercise{Sentence: "The player named " + name + " ___ every evening.", Options: []string{"plays"}, Answer: 0})
+	}
+	if err := assertExerciseDiversity(duplicate); err == nil {
+		t.Fatal("name swap accepted")
+	}
+}

@@ -1,6 +1,6 @@
 # 后端 GitHub Actions 自动部署
 
-GitHub Runner 构建后端镜像，通过 `easingthemes/ssh-deploy@v5.1.0` 将镜像和生产 Compose 文件传到服务器。服务器通过 `docker image load` 导入镜像，部署期间无需访问 Docker Hub、GCR 或 Go 模块代理。镜像包含 Go 学习与管理 API、迁移命令和清理 worker。原生 `/admin` 管理 UI 随网页仓库 `grammar` 的 Next.js 学习端发布。
+GitHub Runner 构建后端镜像并下载同架构的 `postgres:17-alpine`，通过 `easingthemes/ssh-deploy@v5.1.0` 将两个镜像和生产 Compose 文件传到服务器。服务器通过 `docker image load` 离线导入，部署期间无需访问 Docker Hub、GCR 或 Go 模块代理。原生 `/admin` 管理 UI 随网页仓库 `grammar` 的 Next.js 学习端发布。
 
 ## 1. 准备服务器和配置
 
@@ -10,7 +10,24 @@ GitHub Runner 构建后端镜像，通过 `easingthemes/ssh-deploy@v5.1.0` 将�
 mkdir -p /home/deploy/apps/grammar-backend
 ```
 
-参考本仓库的 `.env.example`，在服务器手动创建并编辑 `/home/deploy/apps/grammar-backend/.env`，填写现有数据库的 `DATABASE_URL`、学习网页的公开 HTTPS `APP_URL`、模型密钥等。数据库在宿主机时，可用 `host.docker.internal` 并允许 Docker 网络连接；在其他服务器时填写容器可访问的地址。不要使用容器内的 `localhost`。
+本机直接运行 Go，按 [.env.example](../.env.example) 配置本机 `.env`，默认连接 `127.0.0.1:5432`。服务器独立维护 `.env`，参考 [.env.production.example](../.env.production.example) 配置。两端通过相同的五个 `POSTGRES_*` 字段生成连接串。
+
+在服务器部署目录的 `.env` 中填写公开 HTTPS `APP_URL`、模型密钥和以下数据库配置。已有 `.env` 时保留其他配置，补齐缺少的变量即可。将密码填在等号后，含 `$` 或 `#` 等字符时用单引号包裹。
+
+```dotenv
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=
+POSTGRES_DATABASE=grammar
+POSTGRES_HOST_PORT=5433
+```
+
+- `POSTGRES_PASSWORD` 必填。`POSTGRES_DATABASE` 传给官方镜像的 `POSTGRES_DB`。迁移、API 和清理任务共用 Go 配置加载逻辑。密码直接填写原文，Go 负责转义。旧的完整连接串不再读取，升级时请先补齐分项配置。
+- `POSTGRES_PORT` 是应用连接端口，容器默认访问 `postgres:5432`。宿主机通过 `127.0.0.1:5433` 访问，若宿主机端口占用只调整 `POSTGRES_HOST_PORT`。PostgreSQL 只接入后端项目网络，API 同时接入前端共享网络。
+- 服务器使用 `/usr/local/docker-volumes/postgre:/var/lib/postgresql/data`。首次部署前确认宿主机目录可供 Docker 挂载。同一台机器上的多个 PostgreSQL 实例不能同时使用这个目录，即使端口不同。
+- 复用旧目录时需确认 PostgreSQL 主版本为 17，并使用已有的账号和密码。修改 `.env` 不会重设密码，也不会在已初始化的目录中创建新数据库。若目标库尚不存在，先创建它再执行迁移。
+- 空目录会初始化新库。若要保留旧库的账户、学习记录和授权，请先备份旧库，单独启动新库并完成恢复，再运行应用迁移。应用迁移负责建表和更新课程，不会自动复制旧库。
 
 首次部署前准备好目录和 `.env`。自定义部署路径时，将 `.env` 放在对应目录。工作流只同步 `grammar-backend.tar.gz` 和 `compose.production.yaml`，保留服务器配置和目录内的其他文件。旧版流程留下的源码不会再自动更新。
 
@@ -39,14 +56,14 @@ mkdir -p /home/deploy/apps/grammar-backend
 
 ## 3. 工作流和发布顺序
 
-`.github/workflows/deploy.yml` 在 PR 中执行 `go vet`、使用 PostgreSQL 16 专用测试库运行 `go test -race`，并构建生产 Docker 镜像。Docker 构建使用 Go 1.26，构建与运行阶段只处理本 Go 项目。推送 `main` 后检查成功才部署，也可在 Actions 中手动运行 `main`。管理 UI 的检查、Next.js 构建与发布由网页仓库的 CI 完成。
+`.github/workflows/deploy.yml` 在 PR 中执行 `go vet`、使用 PostgreSQL 17 专用测试库运行 `go test -race`，并构建生产 Docker 镜像。Docker 构建使用 Go 1.26。推送 `main` 后检查成功才部署，也可在 Actions 中手动运行 `main`。管理 UI 的检查、Next.js 构建与发布由网页仓库的 CI 完成。
 
 发布顺序如下。
 
-1. 构建任务使用 `docker image save` 导出 `grammar-backend:production`，压缩后与 Compose 文件一起保存为本次运行的 `backend-release` 产物，保留 7 天。PR 只运行检查和构建。
+1. 构建任务使用 `docker image save` 导出目标架构的 `grammar-backend:production` 和 `postgres:17-alpine`，压缩后与 Compose 文件一起保存为本次运行的 `backend-release` 产物，保留 7 天。PR 只运行检查和构建。
 2. 部署任务下载该产物，检查服务器的 `.env` 和 CPU 架构，然后通过 rsync 同步文件。
-3. 服务器导入镜像，删除已导入的压缩包，首次部署时创建外部网络 `grammar-production`。
-4. `migrate` 成功后更新 `api` 和 `cleanup`，等待服务就绪。三个服务都只使用本机导入的镜像。
+3. 服务器检查 Compose 配置，导入镜像，删除已导入的压缩包，首次部署时创建外部网络 `grammar-production`。
+4. 启动 `postgres` 并等待 TCP 健康检查通过，随后运行 `migrate`。迁移成功后更新 `api` 和 `cleanup` 并等待服务就绪。
 
 传输中断时，可在产物有效期内重跑失败的部署任务。若产物已过期，或改了 `SERVER_ARCH`，请在 Actions 中从 `main` 重新运行整个工作流以构建新镜像。
 
@@ -65,6 +82,7 @@ mkdir -p /home/deploy/apps/grammar-backend
 ```sh
 cd /home/deploy/apps/grammar-backend
 docker compose -f compose.production.yaml ps
+docker compose -f compose.production.yaml logs --tail 100 postgres
 docker compose -f compose.production.yaml logs --tail 100 api cleanup
 ```
 
@@ -72,9 +90,11 @@ docker compose -f compose.production.yaml logs --tail 100 api cleanup
 
 ```sh
 docker network inspect grammar-production >/dev/null 2>&1 || docker network create grammar-production
-docker image load --input grammar-backend.tar.gz &&
+docker compose -f compose.production.yaml config --quiet &&
+  docker image load --input grammar-backend.tar.gz &&
+  docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 postgres &&
   docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null &&
   docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 api cleanup
 ```
 
-本地部署继续使用 README 中的 `compose.yaml`，相邻网页项目的联合 Compose 可一起编排两个项目；自动部署使用 `compose.production.yaml`。继续使用现有 PostgreSQL、账号、管理员与无限积分授权和学习记录，管理 UI 调整无需搬迁或重置数据。`admin-access`、`credits-access` 命令继续在后端执行。
+自动部署使用 `compose.production.yaml`。`compose.yaml` 仅供需要从源码构建的独立 Docker 环境使用。本机日常开发直接执行 [Go 启动命令](../README.md#本地运行)。

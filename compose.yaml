@@ -6,6 +6,11 @@ x-api: &api
   environment:
     API_ADDR: :8080
     DATA_ROOT: /app
+    POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+    POSTGRES_PORT: "${POSTGRES_PORT:-5432}"
+    POSTGRES_USER: ${POSTGRES_USER:-postgres}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    POSTGRES_DATABASE: ${POSTGRES_DATABASE:-grammar}
   init: true
   extra_hosts:
     - "host.docker.internal:host-gateway"
@@ -15,15 +20,38 @@ x-api: &api
       max-size: "10m"
       max-file: "3"
 services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DATABASE:-grammar}
+      PGPORT: "${POSTGRES_PORT:-5432}"
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:${POSTGRES_PORT:-5432}"
+    volumes:
+      - /usr/local/docker-volumes/postgre:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
   migrate:
     <<: *api
     command: ["migrate"]
     restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
   api:
     <<: *api
     command: ["serve"]
     restart: unless-stopped
     depends_on:
+      postgres:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     ports:
@@ -40,5 +68,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 130s
     depends_on:
+      postgres:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully

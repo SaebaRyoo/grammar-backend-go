@@ -36,10 +36,16 @@ func aiTestServer(t *testing.T, handler http.Handler) *httptest.Server {
 			}
 			reviews := make([]questionReview, 0, len(data.Questions))
 			for _, question := range data.Questions {
-				review := reviewFixture(question.Index, 0)
+				review := questionReview{Index: answerIndex(question.Index), ExplanationConsistent: boolPointer(true), LessonMatches: boolPointer(true)}
 				if data.StructureGuide != "" {
-					review.StructureAction = "replace"
 					review.Structure = fixtureStructure(question.Question)
+				}
+				for index := range question.Options {
+					verdict := "invalid"
+					if index == 0 {
+						verdict = "valid"
+					}
+					review.Options = append(review.Options, reviewVerdict{Index: answerIndex(index), Verdict: verdict, Reason: "Fixture verdict for this option."})
 				}
 				reviews = append(reviews, review)
 			}

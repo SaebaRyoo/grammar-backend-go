@@ -22,7 +22,7 @@ jobs:
       image_arch: ${{ steps.package.outputs.arch }}
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: grammar_ci
           POSTGRES_PASSWORD: grammar_ci
@@ -56,7 +56,7 @@ jobs:
         run: |
           docker build --platform "linux/$IMAGE_ARCH" --tag grammar-backend:production \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
-      - name: Package image and production Compose file
+      - name: Package API and PostgreSQL images with production Compose
         id: package
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
@@ -65,7 +65,9 @@ jobs:
           echo "arch=$arch" >> "$GITHUB_OUTPUT"
           mkdir release
           cp compose.production.yaml release/
-          docker image save grammar-backend:production | gzip -1 > release/grammar-backend.tar.gz
+          docker pull --platform "linux/$arch" postgres:17-alpine
+          docker image save --platform "linux/$arch" grammar-backend:production postgres:17-alpine \
+            | gzip -1 > release/grammar-backend.tar.gz
       - name: Upload backend release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
@@ -117,11 +119,14 @@ jobs:
           SCRIPT_AFTER: |
             set -eu
             cd '${{ env.DEPLOY_PATH }}'
+            docker compose -f compose.production.yaml config --quiet
             docker image load --input grammar-backend.tar.gz </dev/null
             rm -f grammar-backend.tar.gz
             docker network inspect grammar-production >/dev/null 2>&1 ||
               docker network create grammar-production ||
               docker network inspect grammar-production >/dev/null
+            # The one-off migration runs with --no-deps, so wait for PostgreSQL first.
+            docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 postgres
             # ssh-deploy feeds this script to bash on stdin. Keep it out of the migration.
             docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null
             docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 api cleanup
