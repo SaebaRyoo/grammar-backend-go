@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      update_postgres:
+        description: 'Apply the pinned PostgreSQL image and configuration (maintenance window only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
       image_arch: ${{ steps.package.outputs.arch }}
     services:
       postgres:
-        image: postgres:17-alpine
+        image: &pg_image postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_USER: grammar_ci
           POSTGRES_PASSWORD: grammar_ci
@@ -46,6 +51,20 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Check deployment scripts and database image versions
+        env:
+          PG_IMAGE: *pg_image
+        run: |
+          for script in scripts/{check-api,deploy,publish}.sh; do bash -n "$script"; done
+          config_dir=$(mktemp -d)
+          cp compose*.yaml "$config_dir/"
+          cd "$config_dir"
+          touch .env
+          export POSTGRES_PASSWORD=compose-check
+          for file in compose.yaml compose.production.yaml; do
+            docker compose -f "$file" config --quiet
+            test "$(docker compose -f "$file" config --images postgres)" = "${PG_IMAGE%@*}"
+          done
       - name: Vet Go code
         run: go vet ./...
       - name: Run unit and PostgreSQL integration tests
@@ -56,7 +75,7 @@ jobs:
         run: |
           docker build --platform "linux/$IMAGE_ARCH" --tag grammar-backend:production \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
-      - name: Package API and PostgreSQL images with production Compose
+      - name: Package API image and production deployment scripts
         id: package
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
@@ -64,9 +83,8 @@ jobs:
           arch=$(docker image inspect --format '{{.Architecture}}' grammar-backend:production)
           echo "arch=$arch" >> "$GITHUB_OUTPUT"
           mkdir release
-          cp compose.production.yaml release/
-          docker pull --platform "linux/$arch" postgres:17-alpine
-          docker image save --platform "linux/$arch" grammar-backend:production postgres:17-alpine \
+          cp compose.production.yaml scripts/deploy.sh scripts/publish.sh scripts/check-api.sh release/
+          docker image save --platform "linux/$arch" grammar-backend:production \
             | gzip -1 > release/grammar-backend.tar.gz
       - name: Upload backend release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -95,38 +113,13 @@ jobs:
           name: backend-release
           path: release/
       - name: Sync release and deploy
-        uses: easingthemes/ssh-deploy@v5.1.0
-        with:
-          REMOTE_HOST: ${{ secrets.SERVER_HOST }}
-          REMOTE_USER: ${{ secrets.SERVER_USERNAME }}
-          REMOTE_PORT: ${{ vars.SERVER_PORT || '22' }}
-          SSH_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
-          SOURCE: "release/"
-          TARGET: ${{ env.DEPLOY_PATH }}
-          ARGS: "-rt --checksum"
-          EXCLUDE: ".env,.env.*"
-          SCRIPT_BEFORE_REQUIRED: "true"
-          SCRIPT_BEFORE: |
-            set -eu
-            cd '${{ env.DEPLOY_PATH }}'
-            test -f .env || { echo "Missing $PWD/.env" >&2; exit 1; }
-            arch=$(docker version --format '{{.Server.Arch}}')
-            if [ "$arch" != '${{ needs.check.outputs.image_arch }}' ]; then
-              echo "Image is ${{ needs.check.outputs.image_arch }}, Docker server is $arch. Set repository variable SERVER_ARCH=$arch and start a new workflow run." >&2
-              exit 1
-            fi
-          SCRIPT_AFTER_REQUIRED: "true"
-          SCRIPT_AFTER: |
-            set -eu
-            cd '${{ env.DEPLOY_PATH }}'
-            docker compose -f compose.production.yaml config --quiet
-            docker image load --input grammar-backend.tar.gz </dev/null
-            rm -f grammar-backend.tar.gz
-            docker network inspect grammar-production >/dev/null 2>&1 ||
-              docker network create grammar-production ||
-              docker network inspect grammar-production >/dev/null
-            # The one-off migration runs with --no-deps, so wait for PostgreSQL first.
-            docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 postgres
-            # ssh-deploy feeds this script to bash on stdin. Keep it out of the migration.
-            docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null
-            docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 api cleanup
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USERNAME: ${{ secrets.SERVER_USERNAME }}
+          SERVER_PORT: ${{ vars.SERVER_PORT || '22' }}
+          SERVER_PRIVATE_KEY: ${{ secrets.SERVER_PRIVATE_KEY }}
+          IMAGE_ARCH: ${{ needs.check.outputs.image_arch }}
+          PG_IMAGE: *pg_image
+          UPDATE_POSTGRES: ${{ inputs.update_postgres || false }}
+        run: bash release/publish.sh

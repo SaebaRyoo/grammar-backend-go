@@ -131,3 +131,24 @@ func TestGinHTTPAdapterAndSafeRecoveryLogs(t *testing.T) {
 		t.Fatal("structured request log lacks safe route pattern")
 	}
 }
+
+func TestPublicBankQuote(t *testing.T) {
+	cfg := Config{DataRoot: "../.."}
+	generator, err := LoadGenerator(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewServer(cfg, nil, generator).Handler()
+	req := httptest.NewRequest("POST", "/api/v1/billing/quotes", strings.NewReader(
+		`{"ruleIds":[2],"scene":"work","provider":"bank","count":5}`))
+	req.Header.Set("Content-Type", "application/json")
+	result := httptest.NewRecorder()
+	handler.ServeHTTP(result, req)
+	var quote struct {
+		Mode       string
+		MaxCredits *int
+	}
+	if result.Code != http.StatusOK || json.Unmarshal(result.Body.Bytes(), &quote) != nil || quote.Mode != "free" || quote.MaxCredits == nil || *quote.MaxCredits != 0 {
+		t.Fatalf("expected a free bank quote, got %d %s", result.Code, result.Body.String())
+	}
+}

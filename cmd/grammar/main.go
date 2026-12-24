@@ -88,11 +88,7 @@ func newRoot() *cobra.Command {
 		return err
 	})}
 	migrate := &cobra.Command{Use: "migrate", Short: "Apply versioned SQL migrations and content seeds", Args: cobra.NoArgs, RunE: withStore(func(ctx context.Context, c grammar.Config, s *grammar.Store) error {
-		err := s.Migrate(ctx, c.DataRoot)
-		if err == nil {
-			log.Info().Msg("database migrations applied")
-		}
-		return err
+		return s.Migrate(ctx, c.DataRoot)
 	})}
 	var execute, dry bool
 	cleanup := &cobra.Command{Use: "cleanup", Short: "Preview or delete expired question content, preserving scores", Args: cobra.NoArgs, RunE: withStore(func(ctx context.Context, c grammar.Config, s *grammar.Store) error {

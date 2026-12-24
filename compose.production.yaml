@@ -25,7 +25,7 @@ x-backend: &backend
       max-file: "3"
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     pull_policy: never
     restart: unless-stopped
     environment:

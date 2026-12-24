@@ -1,10 +1,10 @@
 # 后端 GitHub Actions 自动部署
 
-GitHub Runner 构建后端镜像并下载同架构的 `postgres:17-alpine`，通过 `easingthemes/ssh-deploy@v5.1.0` 将两个镜像和生产 Compose 文件传到服务器。服务器通过 `docker image load` 离线导入，部署期间无需访问 Docker Hub、GCR 或 Go 模块代理。原生 `/admin` 管理 UI 随网页仓库 `grammar` 的 Next.js 学习端发布。
+GitHub Runner 构建 API 镜像，通过 SSH 检查服务器状态，再用 rsync 发送本次需要的文件。服务器离线导入镜像。生产数据库由后端 Compose 管理，日常发布复用已有容器。原生 `/admin` 管理 UI 随网页仓库 `grammar` 的 Next.js 学习端发布。
 
 ## 1. 准备服务器和配置
 
-服务器安装 Docker Engine、Docker Compose v2、rsync 和 OpenSSH。部署用户需要有 Docker 权限，并将部署 SSH 公钥加入其 `~/.ssh/authorized_keys`。
+服务器安装 Docker Engine、Docker Compose v2、Bash、rsync 和 OpenSSH。接口检查脚本需要 curl。部署用户需要有 Docker 权限，并将部署 SSH 公钥加入其 `~/.ssh/authorized_keys`。
 
 ```sh
 mkdir -p /home/deploy/apps/grammar-backend
@@ -29,7 +29,7 @@ POSTGRES_HOST_PORT=5433
 - 复用旧目录时需确认 PostgreSQL 主版本为 17，并使用已有的账号和密码。修改 `.env` 不会重设密码，也不会在已初始化的目录中创建新数据库。若目标库尚不存在，先创建它再执行迁移。
 - 空目录会初始化新库。若要保留旧库的账户、学习记录和授权，请先备份旧库，单独启动新库并完成恢复，再运行应用迁移。应用迁移负责建表和更新课程，不会自动复制旧库。
 
-首次部署前准备好目录和 `.env`。自定义部署路径时，将 `.env` 放在对应目录。工作流只同步 `grammar-backend.tar.gz` 和 `compose.production.yaml`，保留服务器配置和目录内的其他文件。旧版流程留下的源码不会再自动更新。
+首次部署前准备好目录和 `.env`。自定义路径时使用不含空格的绝对路径。工作流同步 `compose.production.yaml`、`deploy.sh`、`check-api.sh` 和必要的镜像压缩包，保留服务器配置和其他文件。旧版流程留下的源码不会再自动更新。
 
 在服务器执行 `docker version --format '{{.Server.Arch}}'` 查看 Docker 引擎的 CPU 架构。默认构建 `amd64` 镜像。如果输出为 `arm64`，在 GitHub 仓库的 Settings → Secrets and variables → Actions → Variables 设置 **Repository variable** `SERVER_ARCH=arm64`。构建任务在进入 `production` 环境前运行，因此该变量需要设在仓库级别。
 
@@ -58,12 +58,30 @@ POSTGRES_HOST_PORT=5433
 
 `.github/workflows/deploy.yml` 在 PR 中执行 `go vet`、使用 PostgreSQL 17 专用测试库运行 `go test -race`，并构建生产 Docker 镜像。Docker 构建使用 Go 1.26。推送 `main` 后检查成功才部署，也可在 Actions 中手动运行 `main`。管理 UI 的检查、Next.js 构建与发布由网页仓库的 CI 完成。
 
-发布顺序如下。
+### 日常发布
 
-1. 构建任务使用 `docker image save` 导出目标架构的 `grammar-backend:production` 和 `postgres:17-alpine`，压缩后与 Compose 文件一起保存为本次运行的 `backend-release` 产物，保留 7 天。PR 只运行检查和构建。
-2. 部署任务下载该产物，检查服务器的 `.env` 和 CPU 架构，然后通过 rsync 同步文件。
-3. 服务器检查 Compose 配置，导入镜像，删除已导入的压缩包，首次部署时创建外部网络 `grammar-production`。
-4. 启动 `postgres` 并等待 TCP 健康检查通过，随后运行 `migrate`。迁移成功后更新 `api` 和 `cleanup` 并等待服务就绪。
+1. 构建任务将 API 镜像、Compose 文件和脚本打包为 `backend-release`，保留 7 天。CI 测试仍使用独立的 PostgreSQL 服务。
+2. 部署任务的 `publish.sh` 核对服务器目录、`.env` 和 CPU 架构，上传 Compose 文件和脚本。通过 `bash deploy.sh probe` 判断是否需要传输 PostgreSQL 镜像。
+3. 服务器导入 API 镜像，确保共享网络 `grammar-production` 存在。下表说明 PostgreSQL 的处理方式。
+4. 数据库健康后，临时容器执行 `migrate`。迁移失败时终止发布，保留原有应用。成功时使用 `--no-deps` 单独更新 `api`，等健康检查通过后更新 `cleanup`。
+
+| 探测结果 | 服务器状态 | 动作 |
+| --- | --- | --- |
+| `reuse` | 已有 PostgreSQL 容器 | 运行中的容器保持原样，停止的容器用 `start` 启动，等待健康检查 |
+| `cached` | 容器不存在，已有指定版本的本地镜像 | 用本地镜像创建容器 |
+| `bootstrap` | 容器和指定版本的镜像均不存在 | Runner 按固定摘要下载对应架构的镜像，传送 `postgres.tar.gz`，服务器导入并创建容器 |
+
+### 迁移与数据同步
+
+每次部署按文件名检查 `grammar_schema_migrations`。新增结构变更要创建新的编号 SQL 文件，修改已登记文件不会重新执行。首次应用 `016-seed-state.sql` 后，课程和场景各同步一次，校验值写入 `grammar_seed_state`。之后分别比较课程资料和场景文件的 SHA-256。文件内容未变时，跳过对应的写入。校验值、基础数据和新 SQL 处于同一事务，失败时一起回滚。若以后更改同步逻辑而未修改源文件，可在新的版本迁移中删除对应的校验记录来触发重新同步。
+
+只有业务代码变化时，迁移日志中的 `sql_applied` 应为 `0`，`content_synced` 和 `scenes_synced` 都应为 `false`。
+
+### 单独更新 PostgreSQL
+
+生产镜像固定在 PostgreSQL 17.12 Alpine。普通部署保留已有容器，包括旧版 `postgres:17-alpine` 标签启动的容器。变更 PostgreSQL 镜像、宿主机端口或数据库容器配置时，先备份并确认维护时间。更新版本时同步修改工作流中的 `pg_image` 版本及摘要和两份 Compose 的镜像标签。确认提交已进入 `main` 后，在 GitHub Actions 中手动运行后端工作流，勾选 `update_postgres`。这次部署将传输数据库镜像并允许 Compose 按配置变化重建 PostgreSQL 容器，可能短暂断开数据库连接。大版本升级需要单独迁移数据。修改初始化环境变量不会重置已有库的密码。
+
+### 发布顺序与重试
 
 传输中断时，可在产物有效期内重跑失败的部署任务。若产物已过期，或改了 `SERVER_ARCH`，请在 Actions 中从 `main` 重新运行整个工作流以构建新镜像。
 
@@ -86,15 +104,41 @@ docker compose -f compose.production.yaml logs --tail 100 postgres
 docker compose -f compose.production.yaml logs --tail 100 api cleanup
 ```
 
-手动部署时，从目标 Actions 运行下载 `backend-release`，解压后把其中两个文件放入部署目录。首次部署先创建外部网络。SSH 工作流通过标准输入传递脚本，迁移命令用 `-T` 关闭伪终端，并用 `</dev/null` 防止容器读走后续命令。
+日常手动部署时，从目标 Actions 运行下载 `backend-release`，把其中的 `compose.production.yaml`、`deploy.sh`、`check-api.sh` 和 `grammar-backend.tar.gz` 放进部署目录，执行 `bash deploy.sh`。若 `bash deploy.sh probe` 返回 `bootstrap`，请使用 Actions 自动发送数据库镜像。要核对发布前后是否复用同一个数据库容器，两次执行 `docker compose -f compose.production.yaml ps -aq postgres` 对比 ID。
+
+自动部署使用 `compose.production.yaml`。`compose.yaml` 供需要从源码构建的独立 Docker 环境使用。本机日常开发直接执行 [Go 启动命令](../README.md#本地运行)。
+
+## 5. 服务器接口检查
+
+在服务器部署目录按需执行以下命令。任一请求失败时，脚本返回非零状态。前端只转发 `/api/*`，因此 `--web` 会跳过后端专用的 `/healthz`。
 
 ```sh
-docker network inspect grammar-production >/dev/null 2>&1 || docker network create grammar-production
-docker compose -f compose.production.yaml config --quiet &&
-  docker image load --input grammar-backend.tar.gz &&
-  docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 postgres &&
-  docker compose -f compose.production.yaml run --rm --no-deps -T migrate </dev/null &&
-  docker compose -f compose.production.yaml up -d --no-build --pull never --wait --wait-timeout 120 api cleanup
+bash check-api.sh
+bash check-api.sh --web
+# 把示例域名换成你的实际站点
+bash check-api.sh --web https://grammar.example.com
 ```
 
-自动部署使用 `compose.production.yaml`。`compose.yaml` 仅供需要从源码构建的独立 Docker 环境使用。本机日常开发直接执行 [Go 启动命令](../README.md#本地运行)。
+以下请求可以直接在服务器上执行，无需登录或调用模型。预期 HTTP 状态码均为 200。
+
+```sh
+BASE=http://127.0.0.1:8080
+# 服务与 PostgreSQL 连接正常时返回 {"status":"ok"}
+curl -fsS --max-time 10 "$BASE/healthz"
+
+# 返回 storage、bank 和模型密钥配置状态。此接口不验证密钥能否实际调用模型。
+curl -fsS --max-time 10 "$BASE/api/v1/providers"
+
+# 检查场景目录，响应中应有 work 等场景
+curl -fsS --max-time 10 "$BASE/api/v1/scenes"
+
+# 使用免费题库试算，不创建训练，预期 mode=free、maxCredits=0
+curl -fsS --max-time 10 "$BASE/api/v1/billing/quotes" \
+  -H 'Content-Type: application/json' \
+  -d '{"ruleIds":[2],"scene":"work","provider":"bank","count":5}'
+
+# 检查 Next.js 到 Go 的转发
+curl -fsS --max-time 10 http://127.0.0.1:3001/api/v1/providers
+```
+
+如果 `8080` 检查通过而 `3001` 失败，检查前端容器、共享网络和 `GO_API_URL`。如果两个端口都正常但公网请求失败，检查域名、证书及宿主机 Nginx 配置。

@@ -69,7 +69,7 @@ go run ./cmd/grammar --config .env serve
 
 复用原有 PostgreSQL 表和 `grammar_schema_migrations` 版本记录。原 Node scrypt 密码、登录 cookie、账户、训练和答题统计保持兼容。不要使用 GORM AutoMigrate 重建这些表；结构变更通过 `db/*.sql` 的版本迁移执行。
 
-`migrate` 幂等，并同步内容种子。题目默认7天过期；删除正文后成绩和规则正确率仍保留。答题有所有者校验、顺序校验、事务锁及幂等处理。
+`migrate` 只执行未登记的 SQL，并根据 `grammar_seed_state` 的 SHA-256 校验值分别同步 `data/content.json` 和嵌入的 `internal/grammar/scenes.json`。首次升级会各同步一次，内容未变化时跳过写入。题目默认7天过期；删除正文后成绩和规则正确率仍保留。答题有所有者校验、顺序校验、事务锁及幂等处理。
 
 ## 运营管理台
 
@@ -290,7 +290,9 @@ docker compose -f compose.production.yaml run --rm --no-deps api cleanup --dry-r
 
 ## GitHub Actions 自动部署
 
-`.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 并通过检查后，工作流通过 SSH 同步包含后端和 PostgreSQL 的镜像压缩包及生产 Compose 文件。服务器导入镜像、等待数据库就绪、执行迁移并启动 API 和清理任务，部署时无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。服务器 `.env`、SSH 凭据、CPU 架构和部署路径配置见[自动部署说明](docs/deployment.md)。
+`.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 后，部署脚本会复用已有 PostgreSQL 容器，检查迁移后依次更新 API 和清理任务。仅首次缺少容器和镜像时或手动选择 `update_postgres` 时，额外传输固定版本的数据库镜像。服务器无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。详见[自动部署说明](docs/deployment.md)。
+
+在服务器部署目录运行 `bash check-api.sh` 验证 Go 和 PostgreSQL，运行 `bash check-api.sh --web` 验证 Next.js 转发。
 
 ## 验证
 
