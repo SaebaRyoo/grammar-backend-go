@@ -312,6 +312,27 @@ docker compose -f compose.production.yaml logs -f api cleanup
 docker compose -f compose.production.yaml run --rm --no-deps api cleanup --dry-run
 ```
 
+## 将本机数据迁到服务器
+
+在本机后端目录运行，先暂停本机写入，避开线上发布和业务高峰。将 `deploy@your-host` 换成 SSH 目标或主机别名。
+
+```sh
+./scripts/db-sync.sh deploy@your-host
+```
+
+**这是整库替换，线上已有账号和记录不会合并到新库。** 脚本先显示两端的记录数。未检测到线上业务记录时输入 `MIGRATE`，已有记录时需要输入 `REPLACE`，其他输入取消。会迁移本机账号、密码哈希、管理员权限、学习记录、题库和积分等数据。排除本机 `auth_sessions`，迁移后请重新登录。日常发布不会运行此脚本。
+
+- 本机使用后端 `.env` 的五项 `POSTGRES_*` 配置，需要 PostgreSQL 客户端工具、`shasum` 和 SSH。本机无需 Docker。SSH 使用本机密钥，可设置 `SSH_KEY` 和 `SERVER_PORT`。部署目录默认是 `/home/deploy/apps/grammar-backend`，可用 `DEPLOY_PATH` 覆盖。
+- 服务器需已完成后端部署，`api`、`cleanup`、`postgres` 均在运行。需要 `flock`、`sha256sum`、建库权限及容纳临时库和备份的空间。脚本使用现有 Compose 配置，不上传本机 `.env`，不开放数据库端口。两端均需已应用 `017-question-library.sql`。
+- 脚本校验上传文件，在临时库恢复、核对记录数并运行后端 `migrate`。切换时短暂停止 API 和清理任务，复查线上记录数，备份原库，再交换库名并等待服务就绪。PostgreSQL 容器保持运行。若新服务启动失败，脚本会尝试自动切回原库。
+- 旧库保留为 `<库名>_old_<批次>`，完整备份存放在服务器 `~/grammar-backups/<批次>/production.dump`。两者均含敏感数据，请在验收后按需清理。手动回滚会保留当前库，切换后新增的记录不会自动合并。回滚要求两库的 SQL 迁移版本一致。
+
+```sh
+./scripts/db-sync.sh --check                    # 只读检查本机
+./scripts/db-sync.sh --check deploy@your-host   # 只读检查两端
+./scripts/db-sync.sh --rollback 20261231090000_12345 deploy@your-host  # 替换为实际批次，输入 ROLLBACK 确认
+```
+
 ## GitHub Actions 自动部署
 
 `.github/workflows/deploy.yml` 在 GitHub Runner 上运行隔离的 PostgreSQL 集成测试并构建后端镜像。推送 `main` 后，部署脚本会复用已有 PostgreSQL 容器，检查迁移后依次更新 API 和清理任务。仅首次缺少容器和镜像时或手动选择 `update_postgres` 时，额外传输固定版本的数据库镜像。服务器无需访问镜像仓库。管理 UI 随网页仓库的 Next.js 发布。详见[自动部署说明](docs/deployment.md)。

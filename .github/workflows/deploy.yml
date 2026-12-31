@@ -55,7 +55,7 @@ jobs:
         env:
           PG_IMAGE: *pg_image
         run: |
-          for script in scripts/{check-api,deploy,publish}.sh; do bash -n "$script"; done
+          for script in scripts/{check-api,db-sync,deploy,publish}.sh; do bash -n "$script"; done
           config_dir=$(mktemp -d)
           cp compose*.yaml "$config_dir/"
           cd "$config_dir"
