@@ -70,6 +70,11 @@ func newRoot() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		archived, err := store.SyncQuestionLibrary(ctx)
+		if err != nil {
+			return fmt.Errorf("sync question library (run migrate before serving): %w", err)
+		}
+		log.Info().Int("archived", archived).Msg("question library synchronized")
 		api := grammar.NewServer(c, store, g)
 		api.StartAIQueue()
 		defer api.StopAIQueue()
@@ -90,6 +95,11 @@ func newRoot() *cobra.Command {
 	migrate := &cobra.Command{Use: "migrate", Short: "Apply versioned SQL migrations and content seeds", Args: cobra.NoArgs, RunE: withStore(func(ctx context.Context, c grammar.Config, s *grammar.Store) error {
 		return s.Migrate(ctx, c.DataRoot)
 	})}
+	var reportHTML bool
+	stats := &cobra.Command{Use: "library-stats", Short: "Report archived AI exercises and EVU word coverage", Args: cobra.NoArgs, RunE: withStore(func(ctx context.Context, c grammar.Config, s *grammar.Store) error {
+		return s.LibraryStats(ctx, c.DataRoot, reportHTML, os.Stdout)
+	})}
+	stats.Flags().BoolVar(&reportHTML, "html", false, "Write a self-contained, searchable report to stdout")
 	var execute, dry bool
 	cleanup := &cobra.Command{Use: "cleanup", Short: "Preview or delete expired question content, preserving scores", Args: cobra.NoArgs, RunE: withStore(func(ctx context.Context, c grammar.Config, s *grammar.Store) error {
 		if execute && dry {
@@ -161,7 +171,7 @@ func newRoot() *cobra.Command {
 			return s.SetUnlimitedCredits(ctx, args[1], args[0] == "grant")
 		})(cmd, args)
 	}}
-	root.AddCommand(serve, migrate, cleanup, worker, health, access, credits)
+	root.AddCommand(serve, migrate, stats, cleanup, worker, health, access, credits)
 	return root
 }
 func configurePool(db *sql.DB) {

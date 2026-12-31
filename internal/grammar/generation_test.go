@@ -30,9 +30,9 @@ func generationExamples() []string {
 }
 func generationFixtureQuestions(start, end int) []wireQuestion {
 	qs := []wireQuestion{}
-	for _, text := range generationExamples()[start:end] {
+	for i, text := range generationExamples()[start:end] {
 		first, rest, _ := strings.Cut(text, " ")
-		qs = append(qs, wireQuestion{RuleID: 2, SectionID: "2-1", Sentence: "___ " + rest, Options: []string{first, "incorrect one", "incorrect two", "incorrect three"}, Answer: answerIndex(0), Explanation: "The main clause follows the selected grammar rule. 主句符合所选语法规则。"})
+		qs = append(qs, wireQuestion{QuestionIndex: answerIndex(start + i), RuleID: 2, SectionID: "2-1", Sentence: "___ " + rest, Options: []string{first, "incorrect one", "incorrect two", "incorrect three"}, Answer: answerIndex(0), Explanation: "The main clause follows the selected grammar rule. 主句符合所选语法规则。"})
 	}
 	return qs
 }
@@ -75,7 +75,8 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 					MaxTokens int `json:"max_tokens"`
 				}
 				json.NewDecoder(r.Body).Decode(&body)
-				if body.MaxTokens != 2700 {
+				d := parseDraft(t, body.Messages[1].Content)
+				if body.MaxTokens != 2700*len(d.ScenarioPlan) {
 					t.Errorf("tokens %d", body.MaxTokens)
 				}
 				if !strings.Contains(body.Messages[0].Content, "30%") {
@@ -89,11 +90,10 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 				if user.LongSentencePlan != nil {
 					t.Error("request imposed a long-sentence plan")
 				}
-				if len(user.Allocation) != 1 || user.Allocation[0].Count != 1 {
-					t.Error("wrong quota")
+				if user.Allocation != nil || len(d.Lessons) != 1 || len(d.Lessons[0].Sections) != 1 {
+					t.Error("redundant allocation or duplicated lesson")
 				}
-				index := parseDraft(t, body.Messages[1].Content).index()
-				writeAI(t, w, generationFixtureQuestions(index, index+1))
+				writeAI(t, w, d.fixture())
 			}))
 			defer server.Close()
 			content := generationFixtureContent()
@@ -106,7 +106,7 @@ func TestAIProvidersAcceptShortB1BatchOnFirstAttempt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(questions) != 5 || calls.Load() != 5 {
+			if len(questions) != 5 || calls.Load() != 2 {
 				t.Fatalf("questions %d calls %d", len(questions), calls.Load())
 			}
 			for _, q := range questions {
@@ -121,19 +121,22 @@ func TestAIOnlyRetriesTheMalformedQuestion(t *testing.T) {
 	var calls [7]atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d := readDraft(t, r)
-		i := d.index()
-		attempt := calls[i].Add(1)
-		if i >= 5 && len(d.PreviousExamplesToAvoid) < 5 {
-			t.Error("lost earlier examples")
+		var questions []wireQuestion
+		for j, q := range d.fixture() {
+			i := *q.QuestionIndex
+			attempt := calls[i].Add(1)
+			if i >= 5 && len(d.PreviousExamplesToAvoid) != 4 {
+				t.Error("expected the four most recent examples")
+			}
+			if i == 6 && attempt == 1 {
+				continue
+			}
+			if attempt > 1 && (len(d.ScenarioPlan) != 1 || d.ScenarioPlan[j].ValidationReminder == "") {
+				t.Error("missing targeted schema feedback")
+			}
+			questions = append(questions, q)
 		}
-		if i == 6 && attempt == 1 {
-			writeAI(t, w, nil)
-			return
-		}
-		if attempt > 1 && d.ValidationReminder == "" {
-			t.Error("missing schema feedback")
-		}
-		writeAI(t, w, generationFixtureQuestions(i, i+1))
+		writeAI(t, w, questions)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -161,14 +164,14 @@ func TestAIRejectsInvalidOutputWithoutBankFallback(t *testing.T) {
 	if _, err := g.Generate(context.Background(), generationFixtureInput()); err == nil {
 		t.Fatal("invalid model output accepted")
 	}
-	if calls.Load() != 3*maxQuestionAttempts {
+	if calls.Load() != maxQuestionAttempts {
 		t.Fatalf("calls %d", calls.Load())
 	}
 	g.Config.DeepSeekKey = ""
 	if _, err := g.Generate(context.Background(), generationFixtureInput()); err == nil {
 		t.Fatal("missing key accepted")
 	}
-	if calls.Load() != 3*maxQuestionAttempts {
+	if calls.Load() != maxQuestionAttempts {
 		t.Fatal("request made without key")
 	}
 }

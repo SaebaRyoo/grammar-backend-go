@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func reviewFixture(index int, valid ...int) questionReview {
@@ -20,7 +20,7 @@ func reviewFixture(index int, valid ...int) questionReview {
 				verdict = "valid"
 			}
 		}
-		report.Options = append(report.Options, reviewVerdict{Index: answerIndex(option), Verdict: verdict, Reason: "Specific fixture assessment."})
+		report.Verdicts = append(report.Verdicts, verdict)
 	}
 	return report
 }
@@ -58,16 +58,16 @@ func TestContentReviewDetectsWrongAnswersAmbiguityAndFalseExplanation(t *testing
 }
 
 func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
-	q := Exercise{Answer: 0}
+	q := Exercise{Answer: 0, Options: []string{"arrived", "arriving", "arrival", "arrives"}}
 	for _, change := range []func(*questionReview){
 		func(r *questionReview) { r.Index = nil },
 		func(r *questionReview) { r.Index = answerIndex(9) },
 		func(r *questionReview) { r.ExplanationConsistent = nil },
 		func(r *questionReview) { r.LessonMatches = nil },
-		func(r *questionReview) { r.Options = r.Options[:3] },
-		func(r *questionReview) { r.Options[3].Index = answerIndex(0) },
-		func(r *questionReview) { r.Options[0].Verdict = "probably" },
-		func(r *questionReview) { r.Options[0].Reason = "" },
+		func(r *questionReview) { r.Verdicts = r.Verdicts[:3] },
+		func(r *questionReview) { r.Verdicts = append(r.Verdicts, "invalid") },
+		func(r *questionReview) { r.Verdicts[0] = "probably" },
+		func(r *questionReview) { r.Verdicts[0] = "" },
 	} {
 		report := reviewFixture(0, 0)
 		change(&report)
@@ -76,7 +76,7 @@ func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
 		}
 	}
 	report := reviewFixture(0, 0)
-	report.Options[1].Verdict = "uncertain"
+	report.Verdicts[1] = "uncertain"
 	reason, err := report.validate(q, 0)
 	if err != nil || reason == "" {
 		t.Fatal("uncertain alternative was accepted", reason, err)
@@ -85,9 +85,6 @@ func TestContentReviewRequiresCompleteUnambiguousReports(t *testing.T) {
 
 func TestGenerationReviewsAndRepairsOnlyRejectedQuestions(t *testing.T) {
 	var drafts, reviews [3]atomic.Int32
-	// Do not release draft 0 until slot 1 has been reviewed, rejected twice,
-	// rewritten and reviewed again. A batch barrier here would deadlock.
-	approved := make(chan struct{})
 	original := generationFixtureQuestions(0, 3)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Messages []struct{ Content string } }
@@ -95,46 +92,39 @@ func TestGenerationReviewsAndRepairsOnlyRejectedQuestions(t *testing.T) {
 		if body.Messages[0].Content == questionReviewPrompt {
 			var data struct{ Questions []reviewQuestion }
 			_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
-			if len(data.Questions) != 1 {
-				t.Error("review request should contain one draft")
-				return
+			var reports []questionReview
+			for _, q := range data.Questions {
+				i := q.Index
+				pass := reviews[i].Add(1)
+				if i == 1 && pass == 1 && q.Options[0].Sentence != completedExample(Exercise{Sentence: original[i].Sentence, Options: original[i].Options, Answer: 0}) {
+					t.Error("review skipped completed alternatives")
+				}
+				verdict := reviewFixture(i, 0)
+				if i == 1 && pass < 3 {
+					verdict = reviewFixture(i, 0, 1)
+				}
+				reports = append(reports, verdict)
 			}
-			q := data.Questions[0]
-			i := q.Index
-			pass := reviews[i].Add(1)
-			if i == 1 && pass == 1 && q.Options[0].Sentence != completedExample(Exercise{Sentence: original[i].Sentence, Options: original[i].Options, Answer: 0}) {
-				t.Error("review skipped completed alternatives")
-			}
-			if i == 1 && pass < 3 {
-				writeReviewAI(t, w, []questionReview{reviewFixture(i, 0, 1)})
-				return
-			}
-			if i == 1 && pass == 3 {
-				close(approved)
-			}
-			writeReviewAI(t, w, []questionReview{reviewFixture(i, 0)})
+			slices.Reverse(reports)
+			writeReviewAI(t, w, reports)
 			return
 		}
 		d := parseDraft(t, body.Messages[1].Content)
-		i := d.index()
-		attempt := drafts[i].Add(1)
-		if i == 0 {
-			select {
-			case <-approved:
-			case <-time.After(4 * time.Second):
-				t.Error("another draft blocked review and retry")
+		questions := d.fixture()
+		for j, q := range questions {
+			i := *q.QuestionIndex
+			attempt := drafts[i].Add(1)
+			if attempt > 1 {
+				if i != 1 || len(questions) != 1 || len(d.RejectedQuestions) != 1 || d.RejectedQuestions[0].Index != 1 || !strings.Contains(d.RejectedQuestions[0].Feedback, "valid option indices [0 1]") {
+					t.Errorf("repair lost its target or feedback: %+v", d)
+				}
+				source := int(attempt) + 1
+				questions[j] = generationFixtureQuestions(source, source+1)[0]
+				questions[j].QuestionIndex = answerIndex(i)
 			}
 		}
-		source := i
-		if attempt > 1 {
-			if i != 1 || len(d.RejectedQuestions) != 1 || d.RejectedQuestions[0].Index != 1 || !strings.Contains(d.RejectedQuestions[0].Feedback, "valid option indices [0 1]") {
-				t.Errorf("repair lost its target or feedback: %+v", d)
-			}
-			source = int(attempt) + 1
-		}
-		draft := generationFixtureQuestions(source, source+1)
-		draft[0].QuestionIndex = answerIndex(i)
-		writeAI(t, w, draft)
+		slices.Reverse(questions)
+		writeAI(t, w, questions)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -160,8 +150,7 @@ func TestUnavailableReviewDoesNotPublishOrRegenerateUncheckedQuestions(t *testin
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if body.Messages[0].Content != questionReviewPrompt {
 				drafts.Add(1)
-				i := parseDraft(t, body.Messages[1].Content).index()
-				writeAI(t, w, generationFixtureQuestions(i, i+1))
+				writeAI(t, w, parseDraft(t, body.Messages[1].Content).fixture())
 				return
 			}
 			reviews.Add(1)
@@ -171,7 +160,11 @@ func TestUnavailableReviewDoesNotPublishOrRegenerateUncheckedQuestions(t *testin
 			}
 			var data struct{ Questions []reviewQuestion }
 			_ = json.Unmarshal([]byte(body.Messages[1].Content), &data)
-			writeReviewAI(t, w, []questionReview{reviewFixture(data.Questions[0].Index, 0, 1)})
+			var reports []questionReview
+			for _, q := range data.Questions {
+				reports = append(reports, reviewFixture(q.Index, 0, 1))
+			}
+			writeReviewAI(t, w, reports)
 		}))
 		g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
 		questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
@@ -179,10 +172,10 @@ func TestUnavailableReviewDoesNotPublishOrRegenerateUncheckedQuestions(t *testin
 		if err == nil || len(questions) != 0 {
 			t.Fatal("unchecked questions were published", questions)
 		}
-		if malformed && (drafts.Load() != 3 || reviews.Load() != 6) {
+		if malformed && (drafts.Load() != 1 || reviews.Load() != 2) {
 			t.Fatal("review failure regenerated the draft", drafts.Load(), reviews.Load())
 		}
-		if !malformed && (drafts.Load() != 3*maxQuestionAttempts || reviews.Load() != drafts.Load()) {
+		if !malformed && (drafts.Load() != maxQuestionAttempts || reviews.Load() != drafts.Load()) {
 			t.Fatal("repeated review rejection was bypassed", drafts.Load(), reviews.Load())
 		}
 	}
@@ -191,11 +184,12 @@ func TestUnavailableReviewDoesNotPublishOrRegenerateUncheckedQuestions(t *testin
 func TestReviewAndRepairPreserveQuestionIndicesAndAssignments(t *testing.T) {
 	job := questionJob{scene: plannedScenario{QuestionIndex: 1}, lesson: generationRule{RuleID: 2, Sections: []generationSection{{SectionID: "2-1"}}}}
 	for _, change := range []func(*wireQuestion){
+		func(q *wireQuestion) { q.QuestionIndex = nil },
 		func(q *wireQuestion) { q.QuestionIndex = answerIndex(0) },
 		func(q *wireQuestion) { q.RuleID = 3 },
 		func(q *wireQuestion) { q.SectionID = "2-2" },
 	} {
-		q := generationFixtureQuestions(0, 1)[0]
+		q := generationFixtureQuestions(1, 2)[0]
 		change(&q)
 		if _, err := job.validate(q); err == nil {
 			t.Fatal("repair changed an accepted slot or assignment", q)

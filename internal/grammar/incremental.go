@@ -79,6 +79,11 @@ func (s *Server) runRefill(ctx context.Context, identity Identity, job *aiJob) (
 		plan := session.GenerationPlan.Input
 		plan.Allocation = session.GenerationPlan.Allocation
 		plan.vocabulary = session.GenerationPlan.Vocabulary
+		plan.deferred = session.GenerationPlan.Deferred
+		plan.awaitingStructure = session.GenerationPlan.AwaitingStructure
+		// Older failed sessions have no per-position retry history. With a
+		// saved queue, only its failed slots get the smaller retry budget.
+		plan.retryWindow = session.GenerationStatus == "failed" && len(plan.deferred) == 0
 		quote, err := s.prepareRefillBilling(ctx, identity, session, input.QuoteID)
 		if err != nil {
 			return err
@@ -94,8 +99,14 @@ func (s *Server) runRefill(ctx context.Context, identity Identity, job *aiJob) (
 			return err
 		}
 		job.refillRunID = quote.ID
-		batch, err := s.Generator.generatePlanned(ctx, plan, session.Questions, session.GenerationPlan.Remaining, 5)
+		batch, err := s.generateBatch(ctx, plan, identity.Owner, session.Questions, session.GenerationPlan.Remaining)
 		if err != nil {
+			// No append transaction runs when the whole window fails. Pass
+			// the new queue and any unvisited legacy drafts to the lease holder.
+			job.refillDeferred = batch.deferred
+			if len(plan.awaitingStructure) > 0 || len(batch.awaitingStructure) > 0 {
+				job.awaitingStructure = batch.awaitingStructure
+			}
 			return err
 		}
 		if len(batch.questions) == 0 {
@@ -104,6 +115,7 @@ func (s *Server) runRefill(ctx context.Context, identity Identity, job *aiJob) (
 		if err = s.Store.appendGenerated(ctx, id, identity.Owner, available, batch); err != nil {
 			return err
 		}
+		s.history.record(batch.questions)
 		status = http.StatusCreated
 		return nil
 	}()

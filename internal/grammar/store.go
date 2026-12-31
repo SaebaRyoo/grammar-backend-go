@@ -80,14 +80,8 @@ func (s *Store) SaveSession(ctx context.Context, session *Session) error {
 		if err := tx.Table("training_sessions").Create(row).Error; err != nil {
 			return err
 		}
-		for position, q := range session.Questions {
-			row := map[string]any{"id": q.ID, "session_id": session.ID, "position": position, "rule_id": q.RuleID, "section_id": q.SectionID, "sentence": q.Sentence, "options": gorm.Expr("?::jsonb", jsonValue(q.Options)), "answer": q.Answer, "explanation": q.Explanation}
-			if q.Structure != nil {
-				row["structure"] = gorm.Expr("?::jsonb", jsonValue(q.Structure))
-			}
-			if err := tx.Table("training_questions").Create(row).Error; err != nil {
-				return err
-			}
+		if err := saveTrainingQuestions(ctx, tx, session, 0, session.Questions); err != nil {
+			return err
 		}
 		return settleBillingBatch(ctx, ormConnection{db: tx}, session.ID, 0, len(session.Questions))
 	})
@@ -450,6 +444,10 @@ func (s *Store) cleanupBatch(ctx context.Context, cutoff time.Time, batchSize in
 	}
 	if len(ids) == 0 {
 		return 0, 0, nil
+	}
+	// Protect deliveries made by older servers between migration and cutover.
+	if _, err := archiveHistoricalQuestions(ctx, tx, ids); err != nil {
+		return 0, 0, err
 	}
 	deleted, err := tx.ExecContext(ctx, `DELETE FROM training_questions WHERE session_id IN(SELECT jsonb_array_elements_text($1::jsonb)::uuid)`, jsonValue(ids))
 	if err != nil {

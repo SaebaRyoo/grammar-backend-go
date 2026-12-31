@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -12,7 +13,10 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-const maxQuestionAttempts = 4
+const (
+	maxQuestionAttempts = 4
+	maxResumedAttempts  = 2
+)
 
 // Offline generators without a Server retain a shared limit. The API sets
 // its own gate and reserves capacity across replicas before dispatch.
@@ -53,8 +57,13 @@ func (job *questionJob) retryVocabulary(catalog vocabularyCatalog, rejections in
 }
 
 type questionResult struct {
-	question Exercise
-	err      error
+	job        questionJob
+	retry      bool
+	reminder   string
+	rejected   *rejectedQuestion
+	rejections int
+	question   Exercise
+	err        error
 }
 
 // A short critical section protects the session's diversity check. Do not
@@ -64,6 +73,7 @@ type questionSet struct {
 	examples     []string
 	fingerprints []string
 	stems        map[string]bool
+	seen         map[string]bool // Exact completed examples previously delivered to this learner.
 }
 
 func newQuestionSet(previous []Exercise) *questionSet {
@@ -85,14 +95,16 @@ func (set *questionSet) add(q Exercise) {
 func (set *questionSet) examplesToAvoid() []string {
 	set.mu.Lock()
 	defer set.mu.Unlock()
-	return append([]string{}, set.examples...)
+	// Only shorten the model input. All fingerprints and stems remain active.
+	start := max(0, len(set.examples)-maxPromptExamples)
+	return append([]string{}, set.examples[start:]...)
 }
 
 func (set *questionSet) distinct(q Exercise, commit bool) bool {
 	fingerprint := exampleFingerprint(q)
 	set.mu.Lock()
 	defer set.mu.Unlock()
-	if set.stems[strings.ToLower(strings.TrimSpace(q.Sentence))] {
+	if set.stems[strings.ToLower(strings.TrimSpace(q.Sentence))] || (len(set.seen) > 0 && set.seen[exampleKey(q)]) {
 		return false
 	}
 	for _, other := range set.fingerprints {
@@ -106,15 +118,25 @@ func (set *questionSet) distinct(q Exercise, commit bool) bool {
 	return true
 }
 
+// Only a new gap draft may contain reserve choices. Archived and delivered
+// exercises must always have exactly four options.
 func (job questionJob) validate(raw wireQuestion) (Exercise, error) {
-	if raw.QuestionIndex != nil && *raw.QuestionIndex != job.scene.QuestionIndex {
+	return job.validateOptions(raw, false)
+}
+
+func (job questionJob) validateOptions(raw wireQuestion, draft bool) (Exercise, error) {
+	if raw.QuestionIndex == nil || *raw.QuestionIndex != job.scene.QuestionIndex {
 		return Exercise{}, fmt.Errorf("preserve the assigned questionIndex %d", job.scene.QuestionIndex)
 	}
 	if raw.RuleID != job.lesson.RuleID || raw.SectionID != job.lesson.Sections[0].SectionID {
 		return Exercise{}, fmt.Errorf("preserve the supplied ruleId and sectionId")
 	}
-	if utf8.RuneCountInString(raw.Sentence) < 12 || utf8.RuneCountInString(raw.Sentence) > 500 || len(raw.Options) != 4 || raw.Answer == nil || *raw.Answer < 0 || *raw.Answer > 3 || utf8.RuneCountInString(raw.Explanation) < 10 || utf8.RuneCountInString(raw.Explanation) > 1800 {
-		return Exercise{}, fmt.Errorf("follow the required question schema, four options and a valid answer index")
+	maxOptions := 4
+	if draft && strings.Count(raw.Sentence, "___") == 1 {
+		maxOptions = 6
+	}
+	if utf8.RuneCountInString(raw.Sentence) < 12 || utf8.RuneCountInString(raw.Sentence) > 500 || len(raw.Options) < 4 || len(raw.Options) > maxOptions || raw.Answer == nil || *raw.Answer < 0 || *raw.Answer >= len(raw.Options) || utf8.RuneCountInString(raw.Explanation) < 10 || utf8.RuneCountInString(raw.Explanation) > 1800 {
+		return Exercise{}, fmt.Errorf("follow the question schema with %d options and a zero-based answer index", maxOptions)
 	}
 	options := map[string]bool{}
 	for _, o := range raw.Options {
@@ -136,110 +158,186 @@ func (job questionJob) validate(raw wireQuestion) (Exercise, error) {
 
 const duplicateFeedback = "The sentence repeats another example. Choose a different event, action and sentence frame, not just new names or numbers."
 
-func (g *Generator) generateQuestion(ctx context.Context, endpoint modelEndpoint, job questionJob, set *questionSet) (Exercise, error) {
-	index := job.scene.QuestionIndex
-	var rejected *rejectedQuestion
-	rejections := 0
-	reminder := ""
-	for attempt := 1; attempt <= maxQuestionAttempts; attempt++ {
+// One draft attempt per position. Only an approved exercise moves to
+// slot.question. Content failures get a rewrite, review failures defer the slot.
+type questionDraft struct {
+	slot              *questionResult
+	raw               wireQuestion
+	question          Exercise
+	feedback          string
+	missingVocabulary bool
+	structureIssue    string
+	reviewCorrection  string
+	contentApproved   bool
+}
+
+func (slot *questionResult) index() int { return slot.job.scene.QuestionIndex }
+
+func (slot *questionResult) attemptLimit() int {
+	if slot.retry {
+		return maxResumedAttempts
+	}
+	return maxQuestionAttempts
+}
+
+// Remove duplicate reserve choices before review. Keep the exact keyed
+// wording even if an earlier candidate differs only in case or whitespace.
+// The remaining options still require the full schema and content checks.
+func (raw *wireQuestion) deduplicateCandidates() {
+	if len(raw.Options) <= 4 || len(raw.Options) > 6 || strings.Count(raw.Sentence, "___") != 1 ||
+		raw.Answer == nil || *raw.Answer < 0 || *raw.Answer >= len(raw.Options) {
+		return
+	}
+	key := *raw.Answer
+	seen := map[string]bool{normalizedQuestion(raw.Options[key]): true}
+	options := make([]string, 0, len(raw.Options))
+	answer := 0
+	for i, option := range raw.Options {
+		norm := normalizedQuestion(option)
+		if i == key {
+			answer = len(options)
+		} else if seen[norm] || norm == "" {
+			continue
+		}
+		options = append(options, option)
+		seen[norm] = true
+	}
+	raw.Options, raw.Answer = options, &answer
+}
+
+func (slot *questionResult) decodeDraft(entry json.RawMessage, set *questionSet) *questionDraft {
+	// An invalid structure can be repaired by the reviewer independently.
+	var item struct {
+		wireQuestion
+		Structure json.RawMessage `json:"structure"`
+		Segments  json.RawMessage `json:"segments"`
+	}
+	if len(entry) == 0 || json.Unmarshal(entry, &item) != nil {
+		slot.reminder = "Return exactly one valid question with this questionIndex in the questions array."
+		return nil
+	}
+	slot.reminder = ""
+	raw := item.wireQuestion
+	raw.deduplicateCandidates()
+	q, err := slot.job.validateOptions(raw, true)
+	if err != nil && !errors.Is(err, errMissingVocabulary) {
+		slot.reminder = err.Error()
+		return nil
+	}
+	draft := &questionDraft{slot: slot, raw: raw, question: q}
+	switch {
+	case err != nil:
+		draft.missingVocabulary = true
+		draft.feedback = err.Error()
+	case !set.distinct(q, false):
+		draft.feedback = duplicateFeedback
+	default:
+		// Invalid annotations need not invalidate an otherwise useful draft.
+		if len(item.Segments) > 0 && string(item.Segments) != "null" {
+			draft.question.Structure = questionSegments(q, item.Segments)
+		} else if json.Unmarshal(item.Structure, &draft.question.Structure) != nil {
+			draft.question.Structure = nil
+		}
+		if problem := prepareQuestionStructure(&draft.question); problem != nil {
+			draft.question.Structure = nil
+			draft.structureIssue = problem.Error()
+		}
+	}
+	return draft
+}
+
+func (d *questionDraft) reject(catalog vocabularyCatalog, attempt int) {
+	s := d.slot
+	d.raw.Structure = nil
+	s.rejected = &rejectedQuestion{Index: s.index(), Question: d.raw, Feedback: d.feedback}
+	s.rejections++
+	rejections := s.rejections
+	if s.retry && d.missingVocabulary {
+		// Keep the original assignment first. Preserve the optional last
+		// attempt for an already deferred vocabulary failure.
+		rejections = 3
+	}
+	if attempt < s.attemptLimit() && s.job.retryVocabulary(catalog, rejections) {
+		// Discard demands for the old vocabulary, but keep review and
+		// diversity feedback across word substitutions.
+		if d.missingVocabulary {
+			s.rejected = nil
+		}
+		log.Info().Int("question", s.index()+1).Int("attempt", attempt+1).Bool("optional", s.job.optionalVocabulary).Msg("AI question vocabulary adjusted")
+	}
+}
+
+func (g *Generator) generateQuestions(ctx context.Context, endpoint modelEndpoint, pending []*questionResult, set *questionSet, attempt int) {
+	for ; len(pending) > 0; attempt++ {
+		// Mixed groups, truncation and transport errors share the same per-slot budget.
+		pending = slices.DeleteFunc(pending, func(slot *questionResult) bool {
+			if attempt <= slot.attemptLimit() {
+				return false
+			}
+			log.Warn().Str("provider", endpoint.provider).Int("question", slot.index()+1).Int("attempts", slot.attemptLimit()).Msg("AI question deferred")
+			slot.err = &APIError{Status: 502, Code: "AI_QUESTION_RETRY", Message: "本轮没有新题通过检查，已停止重试。 / No new question passed all checks."}
+			return true
+		})
+		if len(pending) == 0 {
+			return
+		}
 		if err := ctx.Err(); err != nil {
-			return Exercise{}, err
+			for _, slot := range pending {
+				slot.err = err
+			}
+			return
 		}
-		data := map[string]any{
-			"scenario":                job.scene.Scene + ": " + job.label,
-			"scenarioPlan":            []plannedScenario{job.scene},
-			"lessons":                 []generationRule{job.lesson},
-			"questionAllocation":      []RuleAllocation{{RuleID: job.lesson.RuleID, Count: 1}},
-			"previousExamplesToAvoid": set.examplesToAvoid(),
-		}
-		vocabularyPrompt := optionalVocabularyPrompt
-		if job.requiresVocabulary() {
-			vocabularyPrompt = requiredVocabularyPrompt
-		}
-		prompt := fmt.Sprintf(generationPrompt, vocabularyPrompt, index, job.lesson.RuleID, job.lesson.Sections[0].SectionID)
-		if rejected != nil {
-			data["rejectedQuestions"] = []rejectedQuestion{*rejected}
-			prompt += repairGenerationInstructions
-		}
-		if reminder != "" {
-			data["validationReminder"] = reminder
-		}
-		reply, err := g.callModel(ctx, endpoint, modelRequest{purpose: "generation", attempt: attempt, prompt: prompt, data: data, tokens: 2700})
+		request := draftRequestFor(pending, set.examplesToAvoid(), attempt)
+		reply, err := g.callModel(ctx, endpoint, request)
 		if err != nil {
 			if !retryableModelError(err) {
-				return Exercise{}, err
-			}
-			reminder = err.Error()
-			continue
-		}
-		// An incorrectly shaped structure can be rebuilt by the reviewer
-		// without paying for another draft or changing the grammar question.
-		var output struct {
-			Questions []struct {
-				wireQuestion
-				Structure json.RawMessage `json:"structure"`
-			} `json:"questions"`
-		}
-		if err := json.Unmarshal([]byte(reply.text), &output); err != nil || len(output.Questions) != 1 {
-			reminder = "Return valid JSON with exactly one entry in the questions array."
-			rejectModelAttempt(ctx, reply.usageID, reminder)
-			continue
-		}
-		draft := output.Questions[0]
-		raw := draft.wireQuestion
-		if err := json.Unmarshal(draft.Structure, &raw.Structure); err != nil {
-			raw.Structure = nil
-		}
-		q, invalid := job.validate(raw)
-		reminder = ""
-		stage := "validation"
-		var reviewID string
-		switch {
-		case invalid != nil:
-			reminder = invalid.Error()
-		case !set.distinct(q, false):
-			reminder = duplicateFeedback
-		default:
-			stage = "review"
-			feedback, id, err := g.reviewQuestion(ctx, endpoint, job.lesson, &q, index)
-			if err != nil {
-				rejectModelAttempt(ctx, reply.usageID, "Content review could not be completed.")
-				return Exercise{}, err
-			}
-			reminder, reviewID = feedback, id
-			if reminder == "" && !set.distinct(q, true) {
-				stage = "diversity"
-				reminder = duplicateFeedback
-			}
-		}
-		if reminder != "" {
-			// Keep the latest feedback per position, not a growing transcript.
-			reason := reviewIssue{Index: index, Reason: reminder}
-			details, _ := json.Marshal([]reviewIssue{reason})
-			rejectModelAttempt(ctx, reply.usageID, string(details))
-			log.Warn().Str("provider", endpoint.provider).Int("question", index+1).Int("attempt", attempt).Str("stage", stage).Msg("AI question rejected")
-			raw.Structure = nil
-			rejected = &rejectedQuestion{Index: index, Question: raw, Feedback: reminder}
-			if attempt < maxQuestionAttempts && (invalid == nil || errors.Is(invalid, errMissingVocabulary)) {
-				rejections++
-				if job.retryVocabulary(g.Vocabulary, rejections) {
-					// A failed word check demands the old list verbatim. Keep
-					// review and diversity feedback, but drop that stale demand.
-					if invalid != nil {
-						rejected = nil
-					}
-					log.Info().Int("question", index+1).Int("attempt", attempt+1).Bool("optional", job.optionalVocabulary).Msg("AI question vocabulary adjusted")
+				for _, slot := range pending {
+					slot.err = err
 				}
+				return
 			}
-			reminder = ""
+			for _, slot := range pending {
+				slot.reminder = err.Error()
+			}
+			if errors.Is(err, errModelTruncated) && len(pending) > 1 && attempt < maxQuestionAttempts {
+				retryIndividually(pending, func(one []*questionResult) {
+					g.generateQuestions(ctx, endpoint, one, set, attempt+1)
+				})
+				return
+			}
 			continue
 		}
-		q.shuffleOptions()
-		q.ID = NewID()
-		acceptModelAttempt(ctx, reply.usageID)
-		acceptModelAttempt(ctx, reviewID)
-		return q, nil
+		entries := indexedEntries(reply.text, "questions")
+		drafts := make([]*questionDraft, len(pending))
+		var ready []*questionDraft
+		for i, slot := range pending {
+			d := slot.decodeDraft(entries[slot.index()], set)
+			drafts[i] = d
+			if d != nil && d.feedback == "" {
+				ready = append(ready, d)
+			}
+		}
+		g.reviewQuestions(ctx, endpoint, ready, set, 1)
+		var next []*questionResult
+		var issues []reviewIssue
+		for i, slot := range pending {
+			if slot.question.ID != "" {
+				continue
+			}
+			reason := slot.reminder
+			if slot.err != nil {
+				reason = "Content review could not be completed."
+			} else {
+				if d := drafts[i]; d != nil {
+					reason = d.feedback
+					d.reject(g.Vocabulary, attempt)
+				}
+				next = append(next, slot)
+			}
+			issues = append(issues, reviewIssue{Index: slot.index(), Reason: reason})
+			log.Warn().Str("provider", endpoint.provider).Int("question", slot.index()+1).Int("attempt", attempt).Msg("AI question rejected")
+		}
+		finishQuestionCall(ctx, reply.usageID, len(pending), issues)
+		pending = next
 	}
-	log.Warn().Str("provider", endpoint.provider).Int("question", index+1).Int("attempts", maxQuestionAttempts).Msg("AI question deferred")
-	return Exercise{}, &APIError{Status: 502, Code: "AI_QUESTION_RETRY", Message: "No new question passed all checks. Please retry to continue."}
 }

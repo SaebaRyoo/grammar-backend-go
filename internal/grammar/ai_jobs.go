@@ -34,8 +34,10 @@ type aiJob struct {
 	ID, Owner, Kind, Resource, Lease string
 	Input                            aiInput
 	// Set only once this worker begins generating a billable refill.
-	refillRunID    string
-	textbookResult *textbookFeedback
+	refillRunID       string
+	refillDeferred    []int
+	awaitingStructure map[int]wireQuestion
+	textbookResult    *textbookFeedback
 }
 
 func (job aiJob) fingerprint() string {

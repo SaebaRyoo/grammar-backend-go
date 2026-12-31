@@ -29,9 +29,11 @@ func generationFailure(status int, message string) error {
 // A result contains only fully checked exercises. Remaining contains the
 // original session positions still owed, including any holes from retries.
 type generatedBatch struct {
-	questions  []Exercise
-	remaining  []int
-	vocabulary []VocabularyUnit
+	questions         []Exercise
+	remaining         []int
+	deferred          []int
+	vocabulary        []VocabularyUnit
+	awaitingStructure map[int]wireQuestion
 }
 
 // Shuffle each new exercise once, after validation and before persistence.
@@ -105,7 +107,33 @@ func remainingPositions(order []int, previous []Exercise, remaining []int) ([]in
 	return remaining, nil
 }
 
+// Keep the saved set of holes sorted for quota validation. Only change the
+// order of work. Older plans have no queue, but an index below the delivered
+// count must have been tried when refills always took the first five.
+func schedulePending(pending, deferred []int, delivered int) (fresh, retries []int) {
+	for _, i := range deferred {
+		if slices.Contains(pending, i) && !slices.Contains(retries, i) {
+			retries = append(retries, i)
+		}
+	}
+	for _, i := range pending {
+		if slices.Contains(retries, i) {
+			continue
+		}
+		if i < delivered {
+			retries = append(retries, i)
+		} else {
+			fresh = append(fresh, i)
+		}
+	}
+	return fresh, retries
+}
+
 func (g *Generator) generatePlanned(ctx context.Context, input TrainingInput, previous []Exercise, remaining []int, limit int) (generatedBatch, error) {
+	return g.generateFromPlan(ctx, input, previous, remaining, limit, nil)
+}
+
+func (g *Generator) generateFromPlan(ctx context.Context, input TrainingInput, previous []Exercise, remaining []int, limit int, library *libraryReader) (generatedBatch, error) {
 	if g.Content == nil {
 		return generatedBatch{}, generationFailure(503, "Lesson content is not available.")
 	}
@@ -128,10 +156,6 @@ func (g *Generator) generatePlanned(ctx context.Context, input TrainingInput, pr
 	}
 	pending, err := remainingPositions(order, previous, remaining)
 	if err != nil || len(pending) == 0 {
-		return generatedBatch{}, err
-	}
-	endpoint, err := g.endpoint(input.Provider)
-	if err != nil {
 		return generatedBatch{}, err
 	}
 	input.ruleOrder = order
@@ -171,22 +195,81 @@ func (g *Generator) generatePlanned(ctx context.Context, input TrainingInput, pr
 	// HTTP requests schedule up to five jobs. The offline Generate helper
 	// can run several windows, without spawning one worker per course.
 	n := min(limit, len(pending))
+	fresh, retries := schedulePending(pending, input.deferred, len(previous))
+	pending = append(fresh, retries...)
+	// Use previously reviewed work first, keeping the rest of the queue FIFO.
+	if len(input.awaitingStructure) > 0 {
+		var reviewed, others []int
+		for _, i := range pending {
+			if _, ok := input.awaitingStructure[i]; ok {
+				reviewed = append(reviewed, i)
+			} else {
+				others = append(others, i)
+			}
+		}
+		pending = append(reviewed, others...)
+	}
 	state := newQuestionSet(previous)
-	result := generatedBatch{vocabulary: input.vocabulary}
+	result := generatedBatch{vocabulary: slices.Clone(input.vocabulary), awaitingStructure: map[int]wireQuestion{}}
+	// Untouched retries keep their place ahead of this window's failures.
+	for _, i := range pending[n:] {
+		if slices.Contains(retries, i) {
+			result.deferred = append(result.deferred, i)
+		}
+		if q, ok := input.awaitingStructure[i]; ok {
+			result.awaitingStructure[i] = q
+		}
+	}
+	var hits map[int]Exercise
+	if library != nil {
+		positions := pending[:n]
+		initial := len(previous) == 0 && remaining == nil
+		if initial {
+			positions = pending
+		}
+		hits, err = library.match(ctx, input.Provider, g.Vocabulary, jobs, positions, result.vocabulary, initial, state)
+		if err != nil {
+			return generatedBatch{}, err
+		}
+	}
 	var firstErr error
 	for start := 0; start < n; start += 5 {
 		window := pending[start:min(n, start+5)]
-		results := make([]questionResult, len(window))
+		results := make([]*questionResult, len(window))
+		var missing []*questionResult
+		for i, position := range window {
+			slot := &questionResult{job: jobs[position], retry: input.retryWindow || slices.Contains(retries, position)}
+			results[i] = slot
+			if saved, ok := input.awaitingStructure[position]; ok && slot.restoreApproved(saved, state) {
+				continue
+			}
+			if q, ok := hits[position]; ok && state.distinct(q, true) {
+				q.ID = NewID()
+				q.shuffleOptions()
+				slot.question = q
+				continue
+			}
+			missing = append(missing, slot)
+		}
 		// A provider stall or multiple slow rewrites must leave time to
 		// commit the questions that passed before the client times out.
 		windowCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		var wg sync.WaitGroup
-		for i, position := range window {
-			wg.Go(func() {
-				results[i].question, results[i].err = g.generateQuestion(windowCtx, endpoint, jobs[position], state)
-			})
+		if len(missing) > 0 {
+			endpoint, err := g.endpoint(input.Provider)
+			if err != nil {
+				for _, slot := range results {
+					if slot.question.ID == "" {
+						slot.err = err
+					}
+				}
+			} else {
+				var wg sync.WaitGroup
+				for group := range slices.Chunk(missing, questionBatchSize) {
+					wg.Go(func() { g.generateQuestions(windowCtx, endpoint, group, state, 1) })
+				}
+				wg.Wait()
+			}
 		}
-		wg.Wait()
 		timedOut := windowCtx.Err() == context.DeadlineExceeded
 		cancel()
 		if err := ctx.Err(); err != nil {
@@ -202,15 +285,21 @@ func (g *Generator) generatePlanned(ctx context.Context, input TrainingInput, pr
 					firstErr = slot.err
 				}
 				result.remaining = append(result.remaining, window[i])
+				result.deferred = append(result.deferred, window[i])
 			} else {
+				if library != nil && slot.question.origin == nil {
+					topic := slot.job.topic()
+					slot.question.origin = &questionOrigin{scene: topic.Scene, level: topic.Level}
+				}
 				result.questions = append(result.questions, slot.question)
 			}
 		}
 	}
 	if len(result.questions) == 0 && firstErr != nil {
-		return generatedBatch{}, firstErr
+		return result, firstErr
 	}
 	result.remaining = append(result.remaining, pending[n:]...)
+	slices.Sort(result.remaining)
 	return result, nil
 }
 

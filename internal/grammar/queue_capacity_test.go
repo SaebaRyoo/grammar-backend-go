@@ -148,13 +148,13 @@ func TestQueueProbe(t *testing.T) {
 			writeReviewAI(t, w, reports)
 		default:
 			d := parseDraft(t, request.Messages[1].Content)
-			index := d.index()
-			q := generationFixtureQuestions(index, index+1)[0]
-			q.QuestionIndex = answerIndex(index)
-			if len(d.ScenarioPlan) > 0 && len(d.ScenarioPlan[0].Vocabulary) > 0 {
-				q.Sentence += " (" + d.ScenarioPlan[0].Vocabulary[0] + ")"
+			qs := d.fixture()
+			for i, a := range d.ScenarioPlan {
+				if len(a.Vocabulary) > 0 {
+					qs[i].Sentence += " (" + a.Vocabulary[0] + ")"
+				}
 			}
-			writeAI(t, w, []wireQuestion{q})
+			writeAI(t, w, qs)
 		}
 	}))
 	defer model.Close()

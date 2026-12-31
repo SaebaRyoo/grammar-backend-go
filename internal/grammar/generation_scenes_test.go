@@ -56,14 +56,20 @@ func TestMixedScenarioPromptSurvivesIncrementalGeneration(t *testing.T) {
 	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d := readDraft(t, r)
-		i := d.index()
-		item := d.ScenarioPlan[0]
-		want := input.Scenes[i%len(input.Scenes)]
-		if item.Scene != want || !strings.Contains(d.Scenario, want+":") || strings.Contains(d.Scenario, input.CustomScene) != (want == "custom") {
-			t.Errorf("lost assignment or leaked custom text at position %d: %+v", i, d)
+		custom := false
+		for _, item := range d.ScenarioPlan {
+			i := item.QuestionIndex
+			want := input.Scenes[i%len(input.Scenes)]
+			if item.Scene != want || !strings.Contains(d.Scenario, want+":") {
+				t.Errorf("lost assignment at position %d: %+v", i, d)
+			}
+			custom = custom || want == "custom"
+		}
+		if strings.Contains(d.Scenario, input.CustomScene) != custom || strings.Count(d.Scenario, input.CustomScene) > 1 {
+			t.Error("incorrect custom scene context")
 		}
 		calls.Add(1)
-		writeAI(t, w, generationFixtureQuestions(i, i+1))
+		writeAI(t, w, d.fixture())
 	}))
 	defer server.Close()
 	g := &Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -75,7 +81,7 @@ func TestMixedScenarioPromptSurvivesIncrementalGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first) != 5 || len(last) != 2 || calls.Load() != 7 {
+	if len(first) != 5 || len(last) != 2 || calls.Load() != 3 {
 		t.Fatalf("wrong batches: %d/%d calls%d", len(first), len(last), calls.Load())
 	}
 }
@@ -90,9 +96,9 @@ func TestModelRepairsOnlyTheQuestionThatMissedItsVocabulary(t *testing.T) {
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		d := readDraft(t, r)
-		i := d.index()
+		i := d.ScenarioPlan[0].QuestionIndex
 		if len(d.RejectedQuestions) == 0 {
-			writeAI(t, w, generationFixtureQuestions(i, i+1))
+			writeAI(t, w, d.fixture())
 			return
 		}
 		if i != 1 || !reflect.DeepEqual(d.ScenarioPlan[0].Vocabulary, []string{"door"}) ||
@@ -107,7 +113,7 @@ func TestModelRepairsOnlyTheQuestionThatMissedItsVocabulary(t *testing.T) {
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
 	questions, err := g.Generate(context.Background(), input)
-	if err != nil || len(questions) != 3 || calls.Load() != 4 {
+	if err != nil || len(questions) != 3 || calls.Load() != 2 {
 		t.Fatalf("repair failed: %v, calls=%d", err, calls.Load())
 	}
 	for i, q := range questions {

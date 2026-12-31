@@ -56,7 +56,7 @@ func TestVocabularyRetriesKeepGrammarReview(t *testing.T) {
 				n := drafts.Add(1)
 				d := parseDraft(t, data)
 				plan := d.ScenarioPlan[0]
-				if d.index() != 46 || plan.RuleID != 1002 || plan.Scene != "home" || !reflect.DeepEqual(d.Lessons[0], job.lesson) {
+				if d.ScenarioPlan[0].QuestionIndex != 46 || plan.RuleID != 1002 || plan.Scene != "home" || !reflect.DeepEqual(d.Lessons[0], job.lesson) {
 					t.Errorf("changed assignment: %+v", d)
 				}
 				if n <= 2 {
@@ -86,7 +86,9 @@ func TestVocabularyRetriesKeepGrammarReview(t *testing.T) {
 			}))
 			defer model.Close()
 			g := Generator{Vocabulary: catalog, Client: model.Client()}
-			q, err := g.generateQuestion(context.Background(), modelEndpoint{base: model.URL}, job, newQuestionSet(nil))
+			slot := &questionResult{job: job}
+			g.generateQuestions(context.Background(), modelEndpoint{base: model.URL}, []*questionResult{slot}, newQuestionSet(nil), 1)
+			q, err := slot.question, slot.err
 			var api *APIError
 			if tc.passOn == 0 {
 				if !errors.As(err, &api) || api.Code != "AI_QUESTION_RETRY" || q.ID != "" {
@@ -142,8 +144,11 @@ func TestRefillLastQuestionAfterVocabularyFailures(t *testing.T) {
 	var drafts atomic.Int32
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d := readDraft(t, r)
-		drafts.Add(1)
-		if d.index() != 46 || d.Lessons[0].Sections[0].SectionID != "1002-2" || len(d.PreviousExamplesToAvoid) != 49 {
+		n := drafts.Add(1)
+		if d.ScenarioPlan[0].VocabularyOptional != (n == 2) || !slices.Equal(d.ScenarioPlan[0].Vocabulary, seed.Words) {
+			t.Error("retry must keep the original words, optional only on the last draft")
+		}
+		if d.ScenarioPlan[0].QuestionIndex != 46 || d.Lessons[0].Sections[0].SectionID != "1002-2" || len(d.PreviousExamplesToAvoid) != 4 {
 			t.Error("lost the missing position, section or prior questions")
 		}
 		writeAI(t, w, []wireQuestion{{QuestionIndex: answerIndex(46), RuleID: 1002, SectionID: "1002-2",
@@ -172,7 +177,7 @@ func TestRefillLastQuestionAfterVocabularyFailures(t *testing.T) {
 		len(after.GenerationPlan.Remaining) != 0 || !reflect.DeepEqual(before.GenerationPlan.Vocabulary, after.GenerationPlan.Vocabulary) {
 		t.Fatal("changed prior exercises, answers or saved vocabulary")
 	}
-	if drafts.Load() != 4 || after.Billing == nil || after.Billing.Settled != 2 || after.Billing.Held != 0 {
+	if drafts.Load() != 2 || after.Billing == nil || after.Billing.Settled != 2 || after.Billing.Held != 0 {
 		t.Fatal("unexpected attempts or settlement for the last question", drafts.Load(), after.Billing)
 	}
 }

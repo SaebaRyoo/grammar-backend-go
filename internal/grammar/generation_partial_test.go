@@ -39,45 +39,53 @@ func TestPartialGenerationPersistsApprovedQuestionsAndResumesMissingSlot(t *test
 				}
 				if body.Messages[0].Content == questionReviewPrompt {
 					var data struct{ Questions []reviewQuestion }
-					if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil || len(data.Questions) != 1 {
+					if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil || len(data.Questions) == 0 || len(data.Questions) > 3 {
 						t.Error("expected an independent review")
 						return
 					}
-					i := data.Questions[0].Index
-					verdict := reviewFixture(i, 0)
-					if reviews[i].Add(1) <= maxQuestionAttempts && i == tc.reject {
-						verdict = reviewFixture(i, 0, 1)
+					var reports []questionReview
+					for _, question := range data.Questions {
+						i := question.Index
+						verdict := reviewFixture(i, 0)
+						if reviews[i].Add(1) <= maxQuestionAttempts && i == tc.reject {
+							verdict = reviewFixture(i, 0, 1)
+						}
+						reports = append(reports, verdict)
 					}
-					writeReviewAI(t, w, []questionReview{verdict})
+					writeReviewAI(t, w, reports)
 					return
 				}
 				d := parseDraft(t, body.Messages[1].Content)
-				i, plan := d.index(), d.ScenarioPlan[0]
-				attempt := drafts[i].Add(1)
-				if i == tc.reject {
-					// Rewrites may change words locally. Resuming from the
-					// database must still recover the original assignment.
-					want := &firstPlan
-					if attempt == 3 || attempt == 4 {
-						initial := firstPlan.Load()
-						if plan.Scene != initial.Scene || plan.RuleID != initial.RuleID || slices.Equal(plan.Vocabulary, initial.Vocabulary) {
-							t.Errorf("wrong replacement plan for position %d: %+v", i, plan)
+				var questions []wireQuestion
+				for _, a := range d.ScenarioPlan {
+					i, plan := a.QuestionIndex, a.plannedScenario
+					attempt := drafts[i].Add(1)
+					if i == tc.reject {
+						// Rewrites may change words locally. Resuming from the
+						// database must still recover the original assignment.
+						want := &firstPlan
+						if attempt == 3 || attempt == 4 {
+							initial := firstPlan.Load()
+							if plan.Scene != initial.Scene || plan.RuleID != initial.RuleID || slices.Equal(plan.Vocabulary, initial.Vocabulary) {
+								t.Errorf("wrong replacement plan for position %d: %+v", i, plan)
+							}
+							want = &replacementPlan
 						}
-						want = &replacementPlan
+						if !want.CompareAndSwap(nil, &plan) && !reflect.DeepEqual(*want.Load(), plan) {
+							t.Errorf("unexpected plan for position %d on attempt %d", i, attempt)
+						}
 					}
-					if !want.CompareAndSwap(nil, &plan) && !reflect.DeepEqual(*want.Load(), plan) {
-						t.Errorf("unexpected plan for position %d on attempt %d", i, attempt)
+					if attempt > 1 && attempt <= maxQuestionAttempts && len(d.RejectedQuestions) != 1 {
+						t.Error("lost review feedback for current draft")
 					}
+					first, rest, _ := strings.Cut(examples[i], " ")
+					q := generationFixtureQuestions(0, 1)[0]
+					q.Sentence = "___ " + rest + " (" + plan.Vocabulary[0] + ")"
+					q.Options[0] = first
+					q.QuestionIndex = answerIndex(i)
+					questions = append(questions, q)
 				}
-				if attempt > 1 && attempt <= maxQuestionAttempts && len(d.RejectedQuestions) != 1 {
-					t.Error("lost review feedback for current draft")
-				}
-				first, rest, _ := strings.Cut(examples[i], " ")
-				q := generationFixtureQuestions(0, 1)[0]
-				q.Sentence = "___ " + rest + " (" + plan.Vocabulary[0] + ")"
-				q.Options[0] = first
-				q.QuestionIndex = answerIndex(i)
-				writeAI(t, w, []wireQuestion{q})
+				writeAI(t, w, questions)
 			}))
 			defer model.Close()
 			cfg := Config{DeepSeekKey: "test", DeepSeekModel: "partial-" + NewID(), DeepSeekBase: model.URL, DataRoot: root}
@@ -138,7 +146,7 @@ func TestPartialGenerationPersistsApprovedQuestionsAndResumesMissingSlot(t *test
 				t.Fatalf("partial delivery: %d/%d status %s billing %+v", len(session.Questions), tc.count, session.GenerationStatus, session.Billing)
 			}
 			saved, err := store.GetSession(context.Background(), session.ID, owner)
-			if err != nil || saved == nil || saved.GenerationPlan == nil || !slices.Equal(saved.GenerationPlan.Remaining, []int{tc.reject, tc.count - 2, tc.count - 1}) {
+			if err != nil || saved == nil || saved.GenerationPlan == nil || !slices.Equal(saved.GenerationPlan.Deferred, []int{tc.reject}) || !slices.Equal(saved.GenerationPlan.Remaining, []int{tc.reject, tc.count - 2, tc.count - 1}) {
 				t.Fatalf("lost missing positions: %v", err)
 			}
 			for i, q := range session.Questions {
@@ -168,12 +176,15 @@ func TestPartialGenerationPersistsApprovedQuestionsAndResumesMissingSlot(t *test
 					t.Fatalf("replaced approved question %d", i)
 				}
 			}
-			var deliveredCalls, totalCalls int
-			if err := store.DB.QueryRow("SELECT count(*) FILTER (WHERE delivered),count(*) FROM billing_usage WHERE session_id=$1", session.ID).Scan(&deliveredCalls, &totalCalls); err != nil {
+			var deliveredCalls, totalCalls, mixed int
+			if err := store.DB.QueryRow("SELECT count(*) FILTER (WHERE delivered),count(*),count(*) FILTER (WHERE delivered AND validation_error <> '') FROM billing_usage WHERE session_id=$1", session.ID).Scan(&deliveredCalls, &totalCalls, &mixed); err != nil {
 				t.Fatal(err)
 			}
-			if deliveredCalls != 2*tc.count || totalCalls != 2*(tc.count+maxQuestionAttempts) {
-				t.Errorf("usage for delivered drafts and reviews: %d of %d", deliveredCalls, totalCalls)
+			// Each complete window needs two groups. One final group resumes
+			// the missing position and two new positions.
+			wantCalls := 2 * (2*(tc.count/5) + 1)
+			if deliveredCalls != wantCalls || totalCalls != wantCalls+2*(maxQuestionAttempts-1) || mixed != 2 {
+				t.Errorf("usage for drafts and reviews: %d of %d delivered, %d mixed", deliveredCalls, totalCalls, mixed)
 			}
 			for i := range tc.count {
 				want := int32(1)
@@ -193,22 +204,28 @@ func TestConcurrentDuplicatesRewriteOnlyOneQuestion(t *testing.T) {
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		count.Add(1)
 		d := readDraft(t, r)
-		i := d.index()
-		if i < 2 {
-			i = 0
-			if len(d.RejectedQuestions) == 1 {
-				if d.RejectedQuestions[0].Feedback != duplicateFeedback {
-					t.Error("missing duplicate reason")
-				}
-				i = 3
+		qs := d.fixture()
+		for j, q := range qs {
+			i := *q.QuestionIndex
+			if i >= 2 {
+				continue
 			}
+			source := 0
+			if len(d.RejectedQuestions) == 1 {
+				if d.RejectedQuestions[0].Feedback != duplicateFeedback || len(qs) != 1 {
+					t.Error("missing duplicate reason or extra retry")
+				}
+				source = 3
+			}
+			qs[j] = generationFixtureQuestions(source, source+1)[0]
+			qs[j].QuestionIndex = answerIndex(i)
 		}
-		writeAI(t, w, generationFixtureQuestions(i, i+1))
+		writeAI(t, w, qs)
 	}))
 	defer model.Close()
 	g := Generator{Config: Config{DeepSeekKey: "test", DeepSeekBase: model.URL}, Content: generationFixtureContent(), Client: model.Client()}
 	qs, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-	if err != nil || len(qs) != 3 || count.Load() != 4 || qs[0].Sentence == qs[1].Sentence {
+	if err != nil || len(qs) != 3 || count.Load() != 2 || qs[0].Sentence == qs[1].Sentence {
 		t.Fatalf("concurrent duplicates: %v, delivered %d, generated %d", err, len(qs), count.Load())
 	}
 }
@@ -223,14 +240,14 @@ func TestGenerationCancellationReleasesWorkers(t *testing.T) {
 		started <- struct{}{}
 		select {
 		case <-release:
-			i := d.index()
-			writeAI(t, w, generationFixtureQuestions(i, i+1))
+			writeAI(t, w, d.fixture())
 		case <-r.Context().Done():
 		}
 	}))
 	defer model.Close()
 	defer close(release)
 	g := Generator{Config: Config{DeepSeekKey: "test", DeepSeekBase: model.URL}, Content: generationFixtureContent(), Client: model.Client()}
+	g.requests = make(chan struct{}, 2)
 	input := generationFixtureInput()
 	input.Count = 5
 	start := func() (context.CancelFunc, <-chan error) {
@@ -255,25 +272,25 @@ func TestGenerationCancellationReleasesWorkers(t *testing.T) {
 	}
 	cancelFirst, first := start()
 	defer cancelFirst()
-	for range 5 {
+	for range cap(g.requests) {
 		select {
 		case <-started:
 		case <-time.After(3 * time.Second):
-			t.Fatal("five independent questions did not start")
+			t.Fatal("two independent groups did not start")
 		}
 	}
 	cancelSecond, second := start()
 	defer cancelSecond()
 	select {
 	case <-started:
-		t.Fatal("more than five model requests in flight")
+		t.Fatal("more than two model requests in flight")
 	case <-time.After(50 * time.Millisecond):
 	}
 	cancelSecond()
 	expectCanceled(second)
 	cancelFirst()
 	expectCanceled(first)
-	if len(exerciseRequests) != 0 {
+	if len(g.requests) != 0 {
 		t.Fatal("model slots leaked after cancellation")
 	}
 }

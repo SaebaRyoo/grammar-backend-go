@@ -48,6 +48,7 @@ type Identity struct {
 	User  *User
 }
 type Exercise struct {
+	origin      *questionOrigin
 	ID          string             `json:"id"`
 	RuleID      int                `json:"ruleId"`
 	SectionID   string             `json:"sectionId"`
@@ -74,6 +75,10 @@ type GenerationPlan struct {
 	Vocabulary []VocabularyUnit `json:"vocabulary,omitempty"`
 	// Sorted original positions still awaiting an approved exercise.
 	Remaining []int `json:"remaining,omitempty"`
+	// Failed positions rotate behind untried ones, including across restarts.
+	Deferred []int `json:"deferred,omitempty"`
+	// Older sessions may have reviewed four-choice drafts awaiting annotation.
+	AwaitingStructure map[int]wireQuestion `json:"awaitingStructure,omitempty"`
 }
 
 type Session struct {
@@ -138,6 +143,10 @@ type TrainingInput struct {
 	Allocation  []RuleAllocation `json:"-"`
 	// Server-owned vocabulary selections, one per position across all batches.
 	vocabulary []VocabularyUnit
+	// Internal refill state; never accepted from an HTTP request.
+	deferred          []int
+	retryWindow       bool
+	awaitingStructure map[int]wireQuestion
 	// The allocated rule for each question in this batch.
 	ruleOrder []int
 }

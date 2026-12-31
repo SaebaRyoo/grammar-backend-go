@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>目标词库覆盖率 · 语法练习</title>
+<style>
+:root{--ink:#172e2b;--line:#dbe3db;--leaf:#11634e;--muted:#576b63;--paper:#f5f6f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:28px 36px 60px}
+header,.row,.toolbar,.pager,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #ced7ce}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:.04em}
+small,time,.note{color:var(--muted);font-size:13px}
+.overview{display:grid;grid-template-columns:1.06fr 1fr;gap:60px;align-items:center;margin:30px 0}
+h1,h2,p{margin:0}h1{font-size:21px}h2{font-size:19px}
+.big{font:600 70px/1.2 Georgia,serif;color:var(--leaf);letter-spacing:-.035em;margin:3px 0 7px}
+.big span{font:500 22px/1.4 -apple-system,sans-serif;letter-spacing:0;color:var(--muted)}
+.rail{height:8px;border-radius:4px;background:#e0e6dd;overflow:hidden;margin:4px 0 13px}
+.rail i{display:block;height:100%;background:var(--leaf);border-radius:4px}
+#books b{font-size:14px} #books .rail:last-child{margin-bottom:0}
+.ledger{display:flex;gap:0;padding:20px 0;background:var(--ink);color:#f7faf3;border-radius:14px;margin-bottom:30px}
+.ledger>div{flex:1;padding:0 24px;border-left:1px solid #406057}
+.ledger>div:first-child{border-left:0}
+.ledger span{display:block;font-size:13px;color:#d5e7db}
+.ledger strong{font-size:26px;font-weight:500}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.toolbar{margin:16px 0;gap:8px;justify-content:flex-start}
+select,input,button{border:1px solid #ccd7cf;color:var(--ink);background:white;font:inherit;font-size:14px;border-radius:8px;min-height:39px;padding:7px 11px}
+input{min-width:175px;flex:1}button,select{cursor:pointer}button:hover{background:#ebf4ef}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus,select:focus{outline:2px solid var(--leaf)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:710px;text-align:left}
+td,th{padding:10px 12px;border-bottom:1px solid #e8ede7}
+th{font-size:13px;font-weight:500;color:var(--muted);background:#f3f6f2}
+td:first-child{font-weight:600;min-width:152px}td:nth-child(2){font-size:13px;color:var(--muted)}
+td:nth-child(n+3),th:nth-child(n+3){text-align:right;white-space:nowrap}
+tr:hover td{background:#f8fbf9}
+td.zero{color:#97a49e}td.hit{color:var(--leaf);font-weight:600}
+.pager{margin-top:17px;justify-content:flex-end;font-size:14px}
+.legend{margin:20px 2px 0;gap:6px}
+@media(max-width:830px){main{padding:16px}.overview{grid-template-columns:1fr;gap:20px;margin:20px 0}.big{font-size:54px}.ledger{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 0}.ledger>div{border:0;padding:0 16px}.ledger strong{font-size:22px}.panel{padding:16px}.toolbar>*{flex:1;min-width:120px}#search{flex-basis:100%}td,th{padding:8px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="4" width="6" height="19" rx="1" fill="#11634e"/><rect x="9" y="1" width="6" height="22" rx="1" fill="#569579"/><path d="M16 6l5-1 4 17-5 1z" fill="#be742e"/></svg>语法练习 · 词库报告</div>
+<time>统计于 {{.AsOf}}</time>
+</header>
+<section class="overview">
+<div><h1>目标词库覆盖率</h1><div class="big" id="headline"></div>
+<p id="summary"></p><p class="note" id="thematic"></p></div>
+<div id="books"></div>
+</section>
+<section class="ledger">
+<div><span>已归档 AI 出题记录</span><strong>{{.Generated}}</strong></div>
+<div><span>去重后的题目</span><strong>{{.Entries}}</strong></div>
+<div><span>可直接抽取的精品题</span><strong>{{.Ready}}</strong></div>
+<div><span>精品题覆盖词条</span><strong>{{.All.Ready}}</strong></div>
+</section>
+<section class="panel">
+<div class="row"><h2>词条明细</h2><small id="matches" role="status"></small></div>
+<div class="toolbar">
+<input id="search" type="search" placeholder="查找英文单词或短语" aria-label="查找英文单词或短语">
+<select id="book" aria-label="册别"><option value="">全部册别</option></select>
+<select id="scene" aria-label="场景"><option value="">所有场景</option></select>
+<select id="state" aria-label="使用情况"><option value="">所有词条</option><option value="unseen">从未出现</option><option value="used">已出现</option><option value="answered">已作答</option><option value="ready">已入精品题</option><option value="need">已出现但未入选</option><option value="planned">仅分配未出现</option></select>
+<select id="order" aria-label="排序"><option value="Questions">按出现题数</option><option value="Ready">按精品题数</option><option value="Word">按字母顺序</option></select>
+<button id="reset">重置</button>
+</div>
+<div class="scroll">
+<table><thead><tr><th>单词或短语</th><th>册别 · 单元 / 场景</th><th>出现题数</th><th>已作答题数</th><th>精品题数</th><th>曾分配</th></tr></thead><tbody id="results"></tbody></table>
+</div>
+<div class="pager"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
+</section>
+<footer class="legend note">
+<p>仅统计内置场景的 AI 语法题。按正确完整句匹配词条，同一题重复出现只算一次。忽略大小写和标点，词形不自动合并。短语与其中独立收录的词分别统计。</p>
+<p>全库跨册去重，每册独立统计。已作答表示提交过答案，不代表已掌握。候选词来自仍保留选词信息的 {{.Plans}} 份计划，包含待补题。</p>
+</footer>
+</main>
+<script>
+const data={{.}};
+const $=id=>document.getElementById(id);
+const books={elementary:'初级',intermediate:'中级',upper:'中高级',advanced:'高级'};
+const fmt=n=>n.toLocaleString('zh-CN'), pct=c=>c.Total?(100*c.Used/c.Total).toFixed(1)+'%':'0%';
+function element(tag,parent,text,cls){const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;parent.append(el);return el}
+$('headline').textContent=pct(data.All);
+element('span',$('headline'),'   '+fmt(data.All.Used)+' / '+fmt(data.All.Total)+' 词条');
+$('summary').textContent='已作答的题中出现 '+fmt(data.All.Answered)+' 个词条，另有 '+fmt(data.All.Total-data.All.Used)+' 个从未出现。';
+$('thematic').textContent='13 个主题场景覆盖 '+fmt(data.Thematic.Used)+' / '+fmt(data.Thematic.Total)+' 词条（'+pct(data.Thematic)+'）。';
+for(const [key,label] of Object.entries(books)){
+ const c=data.Books[key];if(!c)continue;
+ $('book').add(new Option(label,key));
+ const row=element('div',$('books'),'','row');
+ element('b',row,label);element('small',row,fmt(c.Used)+' / '+fmt(c.Total)+'　'+pct(c));
+ element('i',element('div',$('books'),'','rail'),'').style.width=pct(c);
+}
+for(const [key,label] of Object.entries(data.Scenes))$('scene').add(new Option(label,key));
+let page=0,items=[];
+const size=30, filter={unseen:t=>!t.Questions,used:t=>t.Questions,answered:t=>t.Answered,ready:t=>t.Ready,need:t=>t.Questions&&!t.Ready,planned:t=>t.Assigned&&!t.Questions};
+const source=s=>(!$('book').value||s.Book===$('book').value)&&(!$('scene').value||s.Scene===$('scene').value);
+function draw(){
+ const body=$('results');body.replaceChildren();
+ const rows=items.slice(page*size,(page+1)*size);
+ if(!rows.length)element('td',element('tr',body,''),'没有匹配的词条，请调整筛选条件。').colSpan=6;
+ for(const w of rows){
+  const tr=element('tr',body,'');
+  element('td',tr,w.Word);
+  const refs=element('td',tr,'');
+  for(const s of w.Sources.filter(source))element('div',refs,books[s.Book]+' · '+s.Unit+' / '+data.Scenes[s.Scene]);
+  for(const k of ['Questions','Answered','Ready'])element('td',tr,w[k],w[k]?(k==='Ready'?'hit':''):'zero');
+  element('td',tr,w.Assigned?'是':'—',w.Assigned?'':'zero');
+ }
+ $('matches').textContent=fmt(items.length)+' 个词条，已出现 '+fmt(items.filter(w=>w.Questions).length)+' 个';
+ $('page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(items.length/size));
+ $('prev').disabled=!page;$('next').disabled=(page+1)*size>=items.length;
+}
+function refresh(){
+ const term=$('search').value.trim().toLowerCase(), sort=$('order').value, check=filter[$('state').value];
+ items=data.Words.filter(w=>w.Word.toLowerCase().includes(term)&&(!check||check(w))&&w.Sources.some(source));
+ if(sort!=='Word')items.sort((a,b)=>b[sort]-a[sort]);
+ page=0;draw();
+}
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
+for(const id of ['search','book','scene','state','order'])$(id).oninput=refresh;
+$('reset').onclick=()=>{$('search').value='';for(const id of ['book','scene','state','order'])$(id).selectedIndex=0;refresh()};
+refresh();
+</script>
+</html>

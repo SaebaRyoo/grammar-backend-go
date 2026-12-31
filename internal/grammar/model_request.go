@@ -13,6 +13,8 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+var errModelTruncated = generationFailure(502, "AI output was truncated at the token limit. Keep explanations concise.")
+
 type modelEndpoint struct {
 	provider, key, base, model string
 }
@@ -114,6 +116,9 @@ func (g *Generator) callModel(ctx context.Context, e modelEndpoint, call modelRe
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		recordModelAttempt(accounting, e.provider, e.model, call.attempt, response.StatusCode, "http_error", "", nil)
 		log.Warn().Str("provider", e.provider).Str("purpose", call.purpose).Int("status", response.StatusCode).Msg("AI provider rejected request")
+		if response.StatusCode >= 500 {
+			return modelResponse{}, &APIError{Status: 502, Code: "AI_PROVIDER_UNAVAILABLE", Message: "模型服务暂时出错，请稍后再试。 / The AI provider is temporarily unavailable."}
+		}
 		return modelResponse{}, &APIError{Status: 502, Code: "AI_PROVIDER_REJECTED", Message: "The AI provider rejected the request. Check its key, model and quota, or switch provider."}
 	}
 	if readErr != nil || len(raw) > 2*1024*1024 {
@@ -146,9 +151,8 @@ func (g *Generator) callModel(ctx context.Context, e modelEndpoint, call modelRe
 	}
 	event.Msg("AI model response")
 	if choice.FinishReason == "length" {
-		err := generationFailure(502, "AI output was truncated at the token limit. Keep explanations concise.")
-		rejectModelAttempt(ctx, usageID, err.Error())
-		return modelResponse{}, err
+		rejectModelAttempt(ctx, usageID, errModelTruncated.Error())
+		return modelResponse{}, errModelTruncated
 	}
 	text := strings.TrimSpace(choice.Message.Content)
 	if strings.HasPrefix(text, "```") {
@@ -161,5 +165,5 @@ func (g *Generator) callModel(ctx context.Context, e modelEndpoint, call modelRe
 
 func retryableModelError(err error) bool {
 	var api *APIError
-	return !errors.As(err, &api) || (api.Status == 502 && api.Code != "AI_PROVIDER_REJECTED")
+	return !errors.As(err, &api) || (api.Status == 502 && api.Code != "AI_PROVIDER_REJECTED" && api.Code != "AI_PROVIDER_UNAVAILABLE")
 }

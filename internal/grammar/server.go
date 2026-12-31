@@ -17,6 +17,7 @@ import (
 
 type Server struct {
 	queue          aiQueue
+	history        vocabularyHistory
 	Config         Config
 	Store          *Store
 	Auth           *Auth
@@ -427,7 +428,7 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	if err = s.Generator.prepareVocabulary(&input); err != nil {
+	if err = s.prepareTrainingVocabulary(r.Context(), &input); err != nil {
 		WriteError(w, err)
 		return
 	}
@@ -443,7 +444,7 @@ func (s *Server) createTraining(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, 201, s.Generator.glossary.publicSession(session))
 }
 func (s *Server) generateTraining(ctx context.Context, input TrainingInput, identity Identity, id string) (*Session, error) {
-	batch, err := s.Generator.generatePlanned(ctx, input, nil, nil, 5)
+	batch, err := s.generateBatch(ctx, input, identity.Owner, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -452,12 +453,13 @@ func (s *Server) generateTraining(ctx context.Context, input TrainingInput, iden
 	questions := batch.questions
 	if len(questions) < input.Count {
 		status = "pending"
-		plan = &GenerationPlan{Input: input, Allocation: input.Allocation, Vocabulary: batch.vocabulary, Remaining: batch.remaining}
+		plan = &GenerationPlan{Input: input, Allocation: input.Allocation, Vocabulary: batch.vocabulary, Remaining: batch.remaining, Deferred: batch.deferred, AwaitingStructure: batch.awaitingStructure}
 	}
 	session := &Session{ID: id, Owner: identity.Owner, RuleIDs: input.RuleIDs, SectionIDs: input.SectionIDs, Scene: input.Scene, Scenes: input.Scenes, CustomScene: input.CustomScene, Provider: input.Provider, Questions: questions, Attempts: []Attempt{}, CreatedAt: time.Now().UTC(), QuestionCount: input.Count, GenerationPlan: plan, GenerationStatus: status}
 	if err = s.Store.SaveSession(ctx, session); err != nil {
 		return nil, err
 	}
+	s.history.record(questions)
 	return s.Store.GetSession(ctx, id, session.Owner)
 }
 func validID(id string) bool {

@@ -83,7 +83,7 @@ func TestFlattenedClausesNeedASeparateAnalysis(t *testing.T) {
 	}
 }
 
-func TestMissingStructureRepairedInReviewOrOnlyAffectedSlotDeferred(t *testing.T) {
+func TestMissingStructureRepairedAfterReviewOrOmittedFromOnlyAffectedQuestion(t *testing.T) {
 	var drafts, reviews [3]atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Messages []struct{ Content string } }
@@ -91,57 +91,86 @@ func TestMissingStructureRepairedInReviewOrOnlyAffectedSlotDeferred(t *testing.T
 			t.Error(err)
 			return
 		}
-		if body.Messages[0].Content != questionReviewPrompt {
-			i := parseDraft(t, body.Messages[1].Content).index()
-			drafts[i].Add(1)
-			qs := generationFixtureQuestions(i, i+1)
-			if i == 2 {
-				writeAI(t, w, qs)
+		if body.Messages[0].Content == structureRepairPrompt {
+			var data struct {
+				StructureRepairs []structureRepair
+				RepairGuide      string
+			}
+			raw := body.Messages[1].Content
+			if err := json.Unmarshal([]byte(raw), &data); err != nil || len(data.StructureRepairs) != 2 ||
+				data.RepairGuide == "" || strings.Contains(raw, `"lessons"`) || strings.Contains(raw, `"explanation"`) || strings.Contains(raw, `"options"`) {
+				t.Error("second request must only contain the failed annotation and its guide")
 				return
 			}
-			raw, _ := json.Marshal(map[string]any{"questions": qs})
-			if i == 0 {
-				raw = []byte(strings.Replace(string(raw), `"structure":null`, `"structure":["wrong shape"]`, 1))
+			var reports []questionReview
+			for i, item := range data.StructureRepairs {
+				if item.Index != i || item.Problem == "" || !strings.Contains(item.Sentence, "___") {
+					t.Error("lost original source or problem")
+				}
+				reviews[i].Add(1)
+				q := generationFixtureQuestions(i, i+1)[0]
+				source := q.Sentence
+				if i == 1 {
+					source = strings.Replace(source, "___", q.Options[0], 1)
+				}
+				reports = append(reports, questionReview{Index: answerIndex(i), Structure: fixtureStructure(source)})
 			}
+			writeReviewAI(t, w, reports)
+			return
+		}
+		if body.Messages[0].Content != questionReviewPrompt {
+			qs := parseDraft(t, body.Messages[1].Content).fixture()
+			for j, q := range qs {
+				i := *q.QuestionIndex
+				drafts[i].Add(1)
+				if i == 2 {
+					qs[j].Structure = fixtureStructure(q.Sentence)
+				}
+			}
+			raw, _ := json.Marshal(map[string]any{"questions": qs})
+			raw = []byte(strings.Replace(string(raw), `"structure":null`, `"structure":["wrong shape"]`, 1))
 			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(raw)}}}})
 			return
 		}
 		var data struct {
-			Questions                          []reviewQuestion
-			StructureGuide, ResponseCorrection string
+			Questions      []reviewQuestion
+			StructureGuide string
 		}
-		if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil || len(data.Questions) != 1 {
+		if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil || len(data.Questions) == 0 || data.StructureGuide != "" || strings.Contains(body.Messages[1].Content, "structureIssue") {
 			t.Error("missing independent review")
 			return
 		}
-		q := data.Questions[0]
-		i := q.Index
-		round := reviews[i].Add(1)
-		if (i < 2) != strings.Contains(data.StructureGuide, "children") || (round > 1) != (data.ResponseCorrection != "") {
-			t.Errorf("wrong repair request for slot %d, round %d", i, round)
-		}
-		review := reviewFixture(i, 0)
-		if i == 0 {
-			review.Structure = fixtureStructure(q.Question)
-		} else {
-			// A filled answer is never an acceptable repair, nor can unsolicited
-			// model text replace the already valid annotation of the third job.
+		var reports []questionReview
+		for _, q := range data.Questions {
+			i := q.Index
+			if reviews[i].Add(1) != 1 || q.ResponseCorrection != "" {
+				t.Error("repeated a completed verdict")
+			}
+			review := reviewFixture(i, 0)
+			// Unsolicited text must not replace the valid annotation of the third job.
 			review.Structure = fixtureStructure(q.Options[0].Sentence)
+			reports = append(reports, review)
 		}
-		writeReviewAI(t, w, []questionReview{review})
+		writeReviewAI(t, w, reports)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	result, err := g.generatePlanned(context.Background(), generationFixtureInput(), nil, nil, 5)
-	if err != nil || len(result.questions) != 2 || !slices.Equal(result.remaining, []int{1}) {
-		t.Fatalf("wrong pending positions after repair: %v %v", result.remaining, err)
+	if err != nil || len(result.questions) != 3 || len(result.remaining) != 0 || len(result.awaitingStructure) != 0 {
+		t.Fatalf("reviewed exercise was unnecessarily deferred: %v %v", result.remaining, err)
 	}
-	for i, want := range []int32{1, 2, 1} {
+	for i, want := range []int32{2, 2, 1} {
 		if drafts[i].Load() != 1 || reviews[i].Load() != want {
 			t.Fatalf("unexpected retries on draft %d", i)
 		}
 	}
-	for _, q := range result.questions {
+	for i, q := range result.questions {
+		if i == 1 {
+			if q.Structure != nil || q.Sentence != generationFixtureQuestions(1, 2)[0].Sentence {
+				t.Fatal("bad annotation was exposed or the approved text changed")
+			}
+			continue
+		}
 		if err := validateSentenceStructure(q); err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +249,7 @@ func TestShuffleOptionsKeepsCorrectSentenceAndAnnotationsTogether(t *testing.T) 
 	}
 }
 
-func TestGenerationRepairsInvalidStructureDuringReview(t *testing.T) {
+func TestGenerationRepairsInvalidStructureAfterReview(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		part SentencePart
@@ -234,19 +263,14 @@ func TestGenerationRepairsInvalidStructureDuringReview(t *testing.T) {
 			var calls atomic.Int32
 			server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
-				i := readDraft(t, r).index()
-				questions := generationFixtureQuestions(i, i+1)
-				if i != 0 {
-					writeAI(t, w, questions)
-					return
-				}
+				questions := draftFixture(t, r)
 				questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{test.part}}
 				writeAI(t, w, questions)
 			}))
 			defer server.Close()
 			g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 			questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-			if err != nil || calls.Load() != 3 || len(questions) != 3 {
+			if err != nil || calls.Load() != 1 || len(questions) != 3 {
 				t.Fatalf("structure repair discarded valid exercises: questions=%d calls=%d error=%v", len(questions), calls.Load(), err)
 			}
 			if !reflect.DeepEqual(questions[0].Structure, fixtureStructure(questions[0].Sentence)) {
@@ -272,11 +296,11 @@ func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
 	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		d := readDraft(t, r)
-		i := d.index()
-		questions := generationFixtureQuestions(i, i+1)
-		if i == 6 {
-			questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: questions[0].Sentence + " ", Role: "other", Kind: "main_clause"}}}
+		questions := draftFixture(t, r)
+		for j, q := range questions {
+			if *q.QuestionIndex == 6 {
+				questions[j].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: q.Sentence + " ", Role: "other", Kind: "main_clause"}}}
+			}
 		}
 		writeAI(t, w, questions)
 	}))
@@ -289,7 +313,7 @@ func TestGenerateNextKeepsBatchWhenOneStructureIsInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := g.GenerateNext(context.Background(), input, initial)
-	if err != nil || len(initial) != 5 || len(next) != 2 || calls.Load() != 7 {
+	if err != nil || len(initial) != 5 || len(next) != 2 || calls.Load() != 3 {
 		t.Fatalf("refill discarded valid exercises: initial=%d next=%d calls=%d error=%v", len(initial), len(next), calls.Load(), err)
 	}
 	for _, q := range next {
@@ -303,19 +327,14 @@ func TestInvalidQuestionsStillFailBeforeStructureRepair(t *testing.T) {
 	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		i := readDraft(t, r).index()
-		questions := generationFixtureQuestions(i, i+1)
-		if i != 0 {
-			writeAI(t, w, questions)
-			return
-		}
+		questions := draftFixture(t, r)
 		questions[0].Answer = answerIndex(4)
 		questions[0].Structure = &SentenceStructure{Sentence: []SentencePart{{Text: "misaligned", Role: "subject"}}}
 		writeAI(t, w, questions)
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
-	if qs, err := g.GenerateInitial(context.Background(), generationFixtureInput()); err != nil || len(qs) != 2 || calls.Load() != 2+maxQuestionAttempts {
+	if qs, err := g.GenerateInitial(context.Background(), generationFixtureInput()); err != nil || len(qs) != 2 || calls.Load() != maxQuestionAttempts {
 		t.Fatalf("invalid answer accepted: calls=%d error=%v", calls.Load(), err)
 	}
 }
@@ -324,12 +343,7 @@ func TestGenerationNormalizesUnlabelledPunctuationWithoutRetry(t *testing.T) {
 	var calls atomic.Int32
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		i := readDraft(t, r).index()
-		questions := generationFixtureQuestions(i, i+1)
-		if i != 0 {
-			writeAI(t, w, questions)
-			return
-		}
+		questions := draftFixture(t, r)
 		// A real provider response omitted role only on the final period. The
 		// source and all meaningful labels were otherwise present.
 		questions[0].Structure = fixtureStructure(strings.TrimSuffix(questions[0].Sentence, "."))
@@ -339,7 +353,7 @@ func TestGenerationNormalizesUnlabelledPunctuationWithoutRetry(t *testing.T) {
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "key", DeepSeekBase: server.URL}, Client: server.Client()}
 	questions, err := g.GenerateInitial(context.Background(), generationFixtureInput())
-	if err != nil || calls.Load() != 3 || len(questions) != 3 {
+	if err != nil || calls.Load() != 1 || len(questions) != 3 {
 		t.Fatalf("neutral punctuation caused a discarded batch: questions=%d calls=%d error=%v", len(questions), calls.Load(), err)
 	}
 	if part := questions[0].Structure.Sentence[2]; part.Text != "." || part.Role != "other" || part.Kind != "" {

@@ -53,12 +53,13 @@ func customVocabularyScene(topic string) string {
 
 type vocabularySampler struct {
 	catalog vocabularyCatalog
+	history *vocabularyIndex
 	units   map[string]int
 	words   map[string]int
 }
 
 func newVocabularySampler(c vocabularyCatalog) *vocabularySampler {
-	return &vocabularySampler{c, map[string]int{}, map[string]int{}}
+	return &vocabularySampler{catalog: c, units: map[string]int{}, words: map[string]int{}}
 }
 
 // Narrow a free-text topic to units containing words the learner mentioned.
@@ -118,6 +119,25 @@ func (s *vocabularySampler) customPool(topic, book string) ([]VocabularyUnit, ma
 	return pool, nil
 }
 
+func (s *vocabularySampler) covered(word string) bool {
+	if s.history == nil {
+		return false
+	}
+	term := s.history.words[strings.ToLower(word)]
+	return term != nil && term.Questions > 0
+}
+
+func (s *vocabularySampler) hasNewWord(unit VocabularyUnit) bool {
+	if s.history != nil {
+		for _, w := range unit.Words {
+			if s.words[strings.ToLower(w)] == 0 && !s.covered(w) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *vocabularySampler) pick(scene, level, custom string, count int) (VocabularyUnit, error) {
 	book := vocabularyBook(level)
 	pool := s.catalog[vocabularySceneID(scene)][book]
@@ -133,10 +153,12 @@ func (s *vocabularySampler) pick(scene, level, custom string, count int) (Vocabu
 	key := func(u VocabularyUnit) string { return fmt.Sprintf("%s/%d", u.Book, u.Unit) }
 	start := rand.IntN(len(pool))
 	unit := pool[start]
+	fresh := s.hasNewWord(unit)
 	for i := 1; i < len(pool); i++ {
 		candidate := pool[(start+i)%len(pool)]
-		if s.units[key(candidate)] < s.units[key(unit)] {
-			unit = candidate
+		hasNew := s.hasNewWord(candidate)
+		if (hasNew && !fresh) || (hasNew == fresh && s.units[key(candidate)] < s.units[key(unit)]) {
+			unit, fresh = candidate, hasNew
 		}
 	}
 	s.units[key(unit)]++
@@ -146,24 +168,44 @@ func (s *vocabularySampler) pick(scene, level, custom string, count int) (Vocabu
 
 func (s *vocabularySampler) sampleWords(words []string, level string, preferred map[string]bool, count int) []string {
 	rand.Shuffle(len(words), func(i, j int) { words[i], words[j] = words[j], words[i] })
-	slices.SortStableFunc(words, func(a, b string) int {
+	rank := func(a, b string) int {
 		if preferred[a] != preferred[b] {
 			if preferred[a] {
 				return -1
 			}
 			return 1
 		}
-		if n := cmp.Compare(s.words[a], s.words[b]); n != 0 {
+		if n := cmp.Compare(s.words[strings.ToLower(a)], s.words[strings.ToLower(b)]); n != 0 {
 			return n
 		}
-		if level == "A1" {
-			return cmp.Compare(len(strings.Fields(a)), len(strings.Fields(b)))
+		if aUsed, bUsed := s.covered(a), s.covered(b); aUsed != bUsed {
+			if aUsed {
+				return 1
+			}
+			return -1
 		}
 		return 0
-	})
+	}
+	shorter := func(a, b string) int {
+		if n := rank(a, b); n != 0 {
+			return n
+		}
+		return cmp.Compare(len(strings.Fields(a)), len(strings.Fields(b)))
+	}
+	if level == "A1" {
+		slices.SortStableFunc(words, shorter)
+	} else if s.history != nil && len(words) > 1 {
+		// Let phrases compete for the primary target. Prefer short alternatives
+		// of the same priority so a difficult phrase need not force a rewrite.
+		first := slices.Index(words, slices.MinFunc(words, rank))
+		words[0], words[first] = words[first], words[0]
+		slices.SortStableFunc(words[1:], shorter)
+	} else {
+		slices.SortStableFunc(words, rank)
+	}
 	words = words[:min(count, len(words))]
 	for _, word := range words {
-		s.words[word]++
+		s.words[strings.ToLower(word)]++
 	}
 	return slices.Clone(words)
 }
@@ -201,6 +243,10 @@ func (g *Generator) prepareVocabulary(input *TrainingInput) error {
 	if input.Provider == "bank" || len(input.vocabulary) > 0 || g.Vocabulary == nil {
 		return nil
 	}
+	return g.planVocabulary(input, nil)
+}
+
+func (g *Generator) planVocabulary(input *TrainingInput, history *vocabularyIndex) error {
 	order, err := planQuestionOrder(*input)
 	if err != nil {
 		return generationFailure(400, err.Error())
@@ -214,6 +260,7 @@ func (g *Generator) prepareVocabulary(input *TrainingInput) error {
 		levels[r.ID] = r.Level
 	}
 	sampler := newVocabularySampler(g.Vocabulary)
+	sampler.history = history
 	plan := make([]VocabularyUnit, 0, input.Count)
 	for i, ruleID := range order {
 		scene := scenes[i%len(scenes)]

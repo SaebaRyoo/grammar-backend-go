@@ -46,16 +46,20 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d := readDraft(t, r)
 		calls.Add(1)
-		i := d.index()
-		rule := plan[i/5].ruleOrder[i%5]
-		if d.QuestionAllocation[0].RuleID != rule || len(d.PreviousExamplesToAvoid) < i/5*5 {
-			t.Errorf("lost original plan or prior examples at %d", i)
+		var qs []wireQuestion
+		for _, a := range d.ScenarioPlan {
+			i := a.QuestionIndex
+			rule := plan[i/5].ruleOrder[i%5]
+			if a.RuleID != rule || (i >= 5 && len(d.PreviousExamplesToAvoid) != 4) {
+				t.Errorf("lost original plan or prior examples at %d", i)
+			}
+			first, rest, _ := strings.Cut(examples[i], " ")
+			q := generationFixtureQuestions(0, 1)[0]
+			q.RuleID, q.SectionID, q.QuestionIndex = rule, a.SectionID, answerIndex(i)
+			q.Sentence, q.Options[0] = "___ "+rest, first
+			qs = append(qs, q)
 		}
-		first, rest, _ := strings.Cut(examples[i], " ")
-		q := generationFixtureQuestions(0, 1)[0]
-		q.RuleID, q.SectionID = rule, d.Lessons[0].Sections[0].SectionID
-		q.Sentence, q.Options[0] = "___ "+rest, first
-		writeAI(t, w, []wireQuestion{q})
+		writeAI(t, w, qs)
 	}))
 	defer server.Close()
 	g := &Generator{Content: content, Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -63,7 +67,7 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 5 || len(accepted) != 5 {
+	if calls.Load() != 2 || len(accepted) != 5 {
 		t.Fatalf("initial request generated too much: calls%d questions%d", calls.Load(), len(accepted))
 	}
 	for len(accepted) < input.Count {
@@ -76,8 +80,8 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 		}
 		accepted = append(accepted, next...)
 	}
-	if calls.Load() != 20 {
-		t.Fatalf("expected one request per position, got %d", calls.Load())
+	if calls.Load() != 8 {
+		t.Fatalf("expected two draft requests per window, got %d", calls.Load())
 	}
 	counts := map[int]int{}
 	ids := map[string]bool{}
@@ -91,7 +95,7 @@ func TestIncrementalAIGeneratesOnlyOnePlannedBatchAtATime(t *testing.T) {
 	if counts[2] != 13 || counts[3] != 7 {
 		t.Fatalf("lost global quota: %v", counts)
 	}
-	if next, err := g.GenerateNext(context.Background(), input, accepted); err != nil || len(next) != 0 || calls.Load() != 20 {
+	if next, err := g.GenerateNext(context.Background(), input, accepted); err != nil || len(next) != 0 || calls.Load() != 8 {
 		t.Fatalf("completed plan generated again: %v", err)
 	}
 }
@@ -126,16 +130,16 @@ func TestIncrementalNextRetriesOnlyThePendingShortBatch(t *testing.T) {
 	var retry atomic.Bool
 	server := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d := readDraft(t, r)
-		i := d.index()
+		i := d.ScenarioPlan[0].QuestionIndex
 		calls.Add(1)
-		if i >= 5 && len(d.PreviousExamplesToAvoid) < 5 {
+		if i >= 5 && len(d.PreviousExamplesToAvoid) != 4 {
 			t.Error("lost accepted questions on refill")
 		}
 		if i == 5 && !retry.Swap(true) {
 			writeAI(t, w, nil)
 			return
 		}
-		writeAI(t, w, generationFixtureQuestions(i, i+1))
+		writeAI(t, w, d.fixture())
 	}))
 	defer server.Close()
 	g := Generator{Content: generationFixtureContent(), Config: Config{DeepSeekKey: "test", DeepSeekBase: server.URL}, Client: server.Client()}
@@ -147,7 +151,7 @@ func TestIncrementalNextRetriesOnlyThePendingShortBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first) != 5 || len(next) != 2 || calls.Load() != 8 {
+	if len(first) != 5 || len(next) != 2 || calls.Load() != 4 {
 		t.Fatalf("first%d next%d calls%d", len(first), len(next), calls.Load())
 	}
 	for _, old := range first {

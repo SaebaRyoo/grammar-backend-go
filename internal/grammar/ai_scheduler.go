@@ -203,9 +203,26 @@ func (s *Server) finishAI(ctx context.Context, job aiJob, result string, status 
 	// The lease check above also fences billing and generation state. A
 	// replaced worker must never release the new worker's active reservation.
 	if workErr != nil && job.refillRunID != "" {
-		if _, err = tx.ExecContext(ctx, `UPDATE training_sessions SET generation_status='failed',
- generation_error='The next batch could not be generated. Your answers are saved; please retry.'
- WHERE id=$1 AND expires_at>now() AND purged_at IS NULL`, job.Input.SessionID); err != nil {
+		reason := "The next batch could not be generated. Your answers are saved; please retry."
+		patch := map[string]any{}
+		switch code {
+		case "AI_REVIEW_FAILED", "AI_QUESTION_RETRY":
+			// Rotate rejected slots even when nothing was delivered. Leave
+			// the outstanding quota and queue intact on transport failures.
+			if len(job.refillDeferred) > 0 {
+				patch["deferred"] = job.refillDeferred
+			}
+			reason = message
+		case "AI_PROVIDER_UNAVAILABLE":
+			reason = message
+		}
+		if job.awaitingStructure != nil {
+			patch["awaitingStructure"] = job.awaitingStructure
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE training_sessions SET generation_status='failed',generation_error=$2,
+ generation_plan=generation_plan || $3::jsonb
+ WHERE id=$1 AND expires_at>now() AND purged_at IS NULL
+ AND (SELECT count(*) FROM training_questions WHERE session_id=$1)=$4`, job.Input.SessionID, reason, jsonValue(patch), job.Input.GeneratedCount); err != nil {
 			return err
 		}
 		if err = releaseBillingRun(ctx, tx, job.refillRunID, "generation_failed"); err != nil {

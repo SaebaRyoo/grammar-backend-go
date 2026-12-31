@@ -25,6 +25,19 @@ func aiTestServer(t *testing.T, handler http.Handler) *httptest.Server {
 			Messages []struct{ Content string }
 		}
 		_ = json.Unmarshal(raw, &body)
+		if len(body.Messages) == 2 && body.Messages[0].Content == structureRepairPrompt {
+			var data struct{ StructureRepairs []structureRepair }
+			if err := json.Unmarshal([]byte(body.Messages[1].Content), &data); err != nil {
+				t.Error(err)
+				return
+			}
+			var reports []questionReview
+			for _, item := range data.StructureRepairs {
+				reports = append(reports, questionReview{Index: answerIndex(item.Index), Structure: fixtureStructure(item.Sentence)})
+			}
+			writeReviewAI(t, w, reports)
+			return
+		}
 		if len(body.Messages) == 2 && body.Messages[0].Content == questionReviewPrompt {
 			var data struct {
 				Questions      []reviewQuestion
@@ -36,16 +49,9 @@ func aiTestServer(t *testing.T, handler http.Handler) *httptest.Server {
 			}
 			reviews := make([]questionReview, 0, len(data.Questions))
 			for _, question := range data.Questions {
-				review := questionReview{Index: answerIndex(question.Index), ExplanationConsistent: boolPointer(true), LessonMatches: boolPointer(true)}
+				review := reviewFixture(question.Index, 0)
 				if data.StructureGuide != "" {
-					review.Structure = fixtureStructure(question.Question)
-				}
-				for index := range question.Options {
-					verdict := "invalid"
-					if index == 0 {
-						verdict = "valid"
-					}
-					review.Options = append(review.Options, reviewVerdict{Index: answerIndex(index), Verdict: verdict, Reason: "Fixture verdict for this option."})
+					t.Error("content reviewer received annotation instructions")
 				}
 				reviews = append(reviews, review)
 			}
@@ -72,12 +78,10 @@ func writeReviewAI(t *testing.T, w http.ResponseWriter, reviews []questionReview
 
 type draftRequest struct {
 	Scenario                string
-	ScenarioPlan            []plannedScenario
+	ScenarioPlan            []draftAssignment
 	Lessons                 []generationRule
-	QuestionAllocation      []RuleAllocation
 	PreviousExamplesToAvoid []string
 	RejectedQuestions       []rejectedQuestion
-	ValidationReminder      string
 }
 
 func readDraft(t *testing.T, r *http.Request) draftRequest {
@@ -85,7 +89,7 @@ func readDraft(t *testing.T, r *http.Request) draftRequest {
 	var body struct{ Messages []struct{ Content string } }
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) != 2 {
 		t.Errorf("bad generation payload: %v", err)
-		return draftRequest{ScenarioPlan: []plannedScenario{{}}}
+		return draftRequest{ScenarioPlan: []draftAssignment{{}}}
 	}
 	return parseDraft(t, body.Messages[1].Content)
 }
@@ -93,16 +97,39 @@ func readDraft(t *testing.T, r *http.Request) draftRequest {
 func parseDraft(t *testing.T, text string) draftRequest {
 	t.Helper()
 	var d draftRequest
-	if err := json.Unmarshal([]byte(text), &d); err != nil || len(d.ScenarioPlan) != 1 || len(d.Lessons) != 1 || len(d.Lessons[0].Sections) != 1 || len(d.QuestionAllocation) != 1 || d.QuestionAllocation[0].Count != 1 {
-		t.Errorf("expected a single assigned slot: %v", err)
-		return draftRequest{ScenarioPlan: []plannedScenario{{}}}
+	if err := json.Unmarshal([]byte(text), &d); err != nil || len(d.ScenarioPlan) == 0 || len(d.ScenarioPlan) > 3 || len(d.PreviousExamplesToAvoid) > 4 {
+		t.Errorf("invalid draft group: %v", err)
+		return draftRequest{ScenarioPlan: []draftAssignment{{}}}
+	}
+	sections := map[string]int{}
+	for _, lesson := range d.Lessons {
+		for _, section := range lesson.Sections {
+			if _, exists := sections[section.SectionID]; exists {
+				t.Errorf("duplicated section %s", section.SectionID)
+			}
+			sections[section.SectionID] = lesson.RuleID
+		}
+	}
+	seen := map[int]bool{}
+	for _, a := range d.ScenarioPlan {
+		if seen[a.QuestionIndex] || a.RuleID == 0 || sections[a.SectionID] != a.RuleID {
+			t.Errorf("missing lesson or duplicate assignment %+v", a)
+		}
+		seen[a.QuestionIndex] = true
 	}
 	return d
 }
-func (d draftRequest) index() int { return d.ScenarioPlan[0].QuestionIndex }
+
+func (d draftRequest) fixture() []wireQuestion {
+	var questions []wireQuestion
+	for _, a := range d.ScenarioPlan {
+		i := a.QuestionIndex
+		questions = append(questions, generationFixtureQuestions(i, i+1)[0])
+	}
+	return questions
+}
 
 func draftFixture(t *testing.T, r *http.Request) []wireQuestion {
 	t.Helper()
-	index := readDraft(t, r).index()
-	return generationFixtureQuestions(index, index+1)
+	return readDraft(t, r).fixture()
 }

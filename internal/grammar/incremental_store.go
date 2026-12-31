@@ -64,14 +64,8 @@ func (s *Store) appendGenerated(ctx context.Context, id, owner string, expectedC
 		if count+len(questions) > session.QuestionCount {
 			return &APIError{Status: 409, Message: "This batch exceeds the requested question count."}
 		}
-		for offset, q := range questions {
-			row := map[string]any{"id": q.ID, "session_id": id, "position": count + offset, "rule_id": q.RuleID, "section_id": q.SectionID, "sentence": q.Sentence, "options": gorm.Expr("?::jsonb", jsonValue(q.Options)), "answer": q.Answer, "explanation": q.Explanation}
-			if q.Structure != nil {
-				row["structure"] = gorm.Expr("?::jsonb", jsonValue(q.Structure))
-			}
-			if err = db.Table("training_questions").Create(row).Error; err != nil {
-				return err
-			}
+		if err = saveTrainingQuestions(ctx, db, session, count, questions); err != nil {
+			return err
 		}
 		if err = settleBillingBatch(ctx, tx, id, count, len(questions)); err != nil {
 			return err
@@ -88,6 +82,8 @@ func (s *Store) appendGenerated(ctx context.Context, id, owner string, expectedC
 				return &APIError{Status: 409, Message: "The remaining question plan is inconsistent."}
 			}
 			session.GenerationPlan.Remaining = batch.remaining
+			session.GenerationPlan.Deferred = batch.deferred
+			session.GenerationPlan.AwaitingStructure = batch.awaitingStructure
 			if len(session.GenerationPlan.Vocabulary) == 0 {
 				session.GenerationPlan.Vocabulary = batch.vocabulary
 			}

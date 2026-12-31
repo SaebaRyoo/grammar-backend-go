@@ -89,10 +89,14 @@ func (s *Store) Migrate(ctx context.Context, dataRoot string) error {
 	if err != nil {
 		return err
 	}
+	archived, err := archiveHistoricalQuestions(ctx, tx, nil)
+	if err != nil {
+		return fmt.Errorf("archive historical exercises: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	log.Info().Int("sql_applied", appliedCount).Bool("content_synced", contentChanged).
+	log.Info().Int("archived", archived).Int("sql_applied", appliedCount).Bool("content_synced", contentChanged).
 		Bool("scenes_synced", scenesChanged).Msg("database migration complete")
 	return nil
 }

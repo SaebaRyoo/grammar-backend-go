@@ -87,8 +87,7 @@ func TestAIQueueMixedLoadOnOneDBConnection(t *testing.T) {
 		case <-r.Context().Done():
 			return
 		}
-		i := parseDraft(t, input.Messages[1].Content).index()
-		writeAI(t, w, generationFixtureQuestions(i, i+1))
+		writeAI(t, w, parseDraft(t, input.Messages[1].Content).fixture())
 	}))
 	defer model.Close()
 	cfg := Config{AIConcurrency: 1, AIQueueCapacity: 2, DeepSeekKey: "test", DeepSeekBase: model.URL}
@@ -147,7 +146,7 @@ func TestAIQueueMixedLoadOnOneDBConnection(t *testing.T) {
 		t.Fatal("bad training response")
 	}
 	awaitAI(t, h, second, next, 201)
-	if drafts.Load() != 3 || scenes.Load() != 1 {
+	if drafts.Load() != 1 || scenes.Load() != 1 {
 		t.Fatal("duplicate generation", drafts.Load(), scenes.Load())
 	}
 	var count int

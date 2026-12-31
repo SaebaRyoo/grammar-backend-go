@@ -63,38 +63,48 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	model := aiTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		d := readDraft(t, r)
-		scenario := d.ScenarioPlan[0]
-		index := scenario.QuestionIndex
-		want := selected[index%len(selected)]
-		if scenario.Scene != want || (want == "custom" && strings.Count(d.Scenario, customScene) != 1) {
-			t.Errorf("wrong scenario at offset %d: %+v", index, scenario)
-		}
-		if scenario.RuleID != 2 || len(scenario.Vocabulary) != 3 {
-			t.Errorf("lost vocabulary at %d", index)
-		}
-		if index == 5 {
-			close(started)
-			select {
-			case <-release:
-			case <-r.Context().Done():
-				return
+		var qs []wireQuestion
+		failed := false
+		for _, a := range d.ScenarioPlan {
+			scenario := a.plannedScenario
+			index := scenario.QuestionIndex
+			want := selected[index%len(selected)]
+			if scenario.Scene != want || (want == "custom" && strings.Count(d.Scenario, customScene) != 1) {
+				t.Errorf("wrong scenario at offset %d: %+v", index, scenario)
 			}
-		}
-		if index >= 10 && index < 15 {
-			if failures[index-10].Add(1) == 1 {
-				failedPlan[index-10] = scenario
-				w.WriteHeader(503)
-				return
+			if scenario.RuleID != 2 || len(scenario.Vocabulary) != 3 {
+				t.Errorf("lost vocabulary at %d", index)
 			}
-			if !reflect.DeepEqual(failedPlan[index-10], scenario) {
-				t.Error("retry replaced the saved vocabulary")
+			if index == 5 {
+				close(started)
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
 			}
+			if index >= 10 && index < 15 {
+				if failures[index-10].Add(1) == 1 {
+					failedPlan[index-10] = scenario
+					failed = true
+					continue
+				}
+				if !reflect.DeepEqual(failedPlan[index-10], scenario) {
+					t.Error("retry replaced the saved vocabulary")
+				}
+			}
+			first, rest, _ := strings.Cut(examples[index], " ")
+			q := generationFixtureQuestions(0, 1)[0]
+			q.Sentence = "___ " + rest + " (" + scenario.Vocabulary[0] + ")"
+			q.Options[0] = first
+			q.QuestionIndex = answerIndex(index)
+			qs = append(qs, q)
 		}
-		first, rest, _ := strings.Cut(examples[index], " ")
-		q := generationFixtureQuestions(0, 1)[0]
-		q.Sentence = "___ " + rest + " (" + scenario.Vocabulary[0] + ")"
-		q.Options[0] = first
-		writeAI(t, w, []wireQuestion{q})
+		if failed {
+			w.WriteHeader(503)
+			return
+		}
+		writeAI(t, w, qs)
 	}))
 	defer model.Close()
 	config := Config{DeepSeekKey: "test-only", DeepSeekBase: model.URL, DataRoot: root}
@@ -143,7 +153,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if !reflect.DeepEqual(session.Scenes, selected) || session.Scene != selected[0] || session.CustomScene != customScene {
 		t.Fatal("create did not preserve selected scenarios")
 	}
-	if len(session.Questions) != 5 || session.QuestionCount != 20 || calls.Load() != 5 {
+	if len(session.Questions) != 5 || session.QuestionCount != 20 || calls.Load() != 2 {
 		t.Fatalf("initial response did not stop at5: %d/%d calls%d", len(session.Questions), session.QuestionCount, calls.Load())
 	}
 	checkPublic := func(data []byte, count int) {
@@ -195,7 +205,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 			t.Fatalf("wrong answer for displayed options %v: %s", q.Options, result.data)
 		}
 	}
-	if early := refill(5); early.status != 200 || calls.Load() != 5 {
+	if early := refill(5); early.status != 200 || calls.Load() != 2 {
 		t.Fatal("generated unnecessary early batch")
 	}
 	for i := 0; i < 3; i++ {
@@ -219,10 +229,10 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	}
 	checkPublic(next.data, 10)
 	_ = json.Unmarshal(next.data, &session)
-	if len(session.Questions) != 10 || calls.Load() != 10 {
+	if len(session.Questions) != 10 || calls.Load() != 4 {
 		t.Fatal("wrong second batch")
 	}
-	if duplicate := refill(5); duplicate.status != 200 || calls.Load() != 10 {
+	if duplicate := refill(5); duplicate.status != 200 || calls.Load() != 4 {
 		t.Fatal("old cursor generated another batch")
 	}
 	for i := 4; i < 8; i++ {
@@ -280,7 +290,7 @@ func TestIncrementalHTTPStartsFastAndRefillsWithoutBlockingGrading(t *testing.T)
 	if err != nil || len(history) != 1 || !reflect.DeepEqual(history[0].Scenes, selected) || history[0].CustomScene != customScene {
 		t.Fatal("training history lost selected scenarios", err)
 	}
-	if session.CompletedAt == nil || len(session.Attempts) != 20 || calls.Load() != 25 {
+	if session.CompletedAt == nil || len(session.Attempts) != 20 || calls.Load() != 10 {
 		t.Fatalf("wrong completion or repeated model work: attempts%d calls%d", len(session.Attempts), calls.Load())
 	}
 	for i, options := range displayed {
