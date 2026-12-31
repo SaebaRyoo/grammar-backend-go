@@ -25,6 +25,12 @@ if [[ "$mode" == probe ]]; then
   exit 0
 fi
 
+# Keep the previous image tagged when load replaces :production.
+repo=grammar-backend
+current=$(docker image ls --no-trunc --quiet "$repo:production" </dev/null)
+if [ -n "$current" ]; then
+  docker image tag "$repo:production" "$repo:deploy-old-${current#sha256:}" </dev/null
+fi
 docker image load --input grammar-backend.tar.gz
 rm -f grammar-backend.tar.gz
 docker network inspect grammar-production >/dev/null 2>&1 ||
@@ -36,9 +42,9 @@ if [[ -z "$pg_id" || "$mode" == upgrade-postgres ]]; then
     docker image load --input postgres.tar.gz
     rm -f postgres.tar.gz
   fi
-  recreate=()
-  if [[ "$mode" != upgrade-postgres ]]; then recreate+=(--no-recreate); fi
-  compose up -d --no-build --pull never --wait --wait-timeout 120 "${recreate[@]}" postgres
+  postgres_args=(-d --no-build --pull never --wait --wait-timeout 120)
+  if [[ "$mode" != upgrade-postgres ]]; then postgres_args+=(--no-recreate); fi
+  compose up "${postgres_args[@]}" postgres
 else
   # start works even if the existing container has an older image tag.
   running=$(docker inspect -f '{{.State.Running}}' "$pg_id")
@@ -61,3 +67,11 @@ compose run --rm --no-deps -T migrate </dev/null
 for service in api cleanup; do
   compose up -d --no-deps --no-build --pull never --wait --wait-timeout 120 "$service"
 done
+
+# Only remove our temporary tags after both services are ready.
+docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' "$repo" </dev/null |
+  while read -r ref id; do
+    [ "$ref" = "$repo:deploy-old-${id#sha256:}" ] || continue
+    docker image rm --no-prune "$ref" </dev/null ||
+      echo "Warning: keeping $ref until the next successful deployment." >&2
+  done || echo "Warning: could not list old images for $repo." >&2

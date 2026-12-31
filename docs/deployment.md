@@ -64,6 +64,7 @@ POSTGRES_HOST_PORT=5433
 2. 部署任务的 `publish.sh` 核对服务器目录、`.env` 和 CPU 架构，上传 Compose 文件和脚本。通过 `bash deploy.sh probe` 判断是否需要传输 PostgreSQL 镜像。
 3. 服务器导入 API 镜像，确保共享网络 `grammar-production` 存在。下表说明 PostgreSQL 的处理方式。
 4. 数据库健康后，临时容器执行 `migrate`。迁移失败时终止发布，保留原有应用。成功时使用 `--no-deps` 单独更新 `api`，等健康检查通过后更新 `cleanup`。
+5. 服务器导入新镜像前给当前后端镜像加上临时标签 `deploy-old-<镜像 ID>`。`api` 和 `cleanup` 都就绪后删除临时标签，正常情况下每个服务只保留 `production` 版本。发布失败时保留临时标签，下一次成功发布时重试清理。此流程不处理 PostgreSQL 镜像和数据。回退代码重新发布前，请确认旧版应用兼容当前数据库结构。
 
 | 探测结果 | 服务器状态 | 动作 |
 | --- | --- | --- |
